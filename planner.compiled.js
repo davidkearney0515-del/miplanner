@@ -1,143 +1,55 @@
-// ---- Pointsbet theme ----
-// The planner was written for a light page. Rather than edit every style by hand, every element's style is
-// recoloured as it is created: dark surfaces that step up (no shadows), white text (no grey text anywhere),
-// Calibri, nothing under 14px, no italics, brand red only for the active tab and urgent things, orange for
-// the main action. Status colours keep their hue but move to the bright versions that read on dark.
+// ---- Board theme (monday-style) ----
+// The planner was written with tailwind colours on a light page. This layer keeps that light page and moves it
+// onto a monday-style board look: white surfaces on a soft grey page, #323338 text, one blue for actions and
+// selection, the board's status colours, Figtree type. Colours are swapped from an explicit list, so anything
+// already in the board palette (status pills, sport colours) passes through untouched.
 (function () {
-  var FONT = "Calibri, Carlito, 'Segoe UI', Arial, sans-serif";
-  var ORANGE = '#ff7812', RED = '#ed1b42', AMBER = '#ffb500', GREEN = '#7ed321', BLUE = '#29b8ff', PURPLE = '#a33eff';
-  var SURF1 = '#0a0a0a', SURF2 = '#1c1c1c', SURF3 = '#333333';
-  var TINT = {
-    amber: 'rgba(255,181,0,.16)', green: 'rgba(126,211,33,.16)', red: 'rgba(255,120,18,.18)', blue: 'rgba(41,184,255,.16)',
-    purple: 'rgba(163,62,255,.18)', neutral: SURF3
+  var FONT = "Figtree, Roboto, 'Helvetica Neue', Arial, sans-serif";
+  var MAP = {
+    // text and neutrals
+    '#111827': '#323338', '#1f2937': '#323338', '#111': '#323338', '#374151': '#323338', '#0a0a0a': '#323338',
+    '#4b5563': '#676879', '#6b7280': '#676879', '#9ca3af': '#676879',
+    '#f9fafb': '#f6f7fb', '#f3f4f6': '#f6f7fb', '#f8fafc': '#f6f7fb', '#f1f5f9': '#f6f7fb', '#fafafa': '#f6f7fb',
+    '#f4f4f5': '#f6f7fb', '#eef0f6': '#f6f7fb', '#f4f5f7': '#f6f7fb',
+    '#e5e7eb': '#e6e9ef', '#e2e8f0': '#e6e9ef', '#d1d5db': '#d0d4e4', '#cbd5e1': '#d0d4e4',
+    // blues: one action blue, soft selection blues
+    '#1d4ed8': '#0073ea', '#2563eb': '#0073ea', '#0369a1': '#0060b9', '#1e40af': '#0060b9', '#1e3a8a': '#0060b9',
+    '#1e3a5f': '#0060b9', '#155e75': '#0086c0', '#0891b2': '#66ccff',
+    '#eff6ff': '#e6f2ff', '#f0f9ff': '#e6f2ff', '#e0f2fe': '#e6f2ff',
+    '#dbeafe': '#cce5ff', '#bfdbfe': '#cce5ff', '#bae6fd': '#cce5ff', '#93c5fd': '#a9cdf7', '#b9c6da': '#cce5ff',
+    // greens
+    '#059669': '#00854d', '#16a34a': '#00854d', '#0c7c59': '#00854d', '#1d6f42': '#00854d', '#7ed321': '#00c875',
+    '#166534': '#037f4c', '#065f46': '#037f4c', '#0f5132': '#037f4c',
+    '#dcfce7': '#dff6ea', '#d1fae5': '#dff6ea', '#f0fdf4': '#eefbf4', '#bfe3d5': '#c7ecd8', '#86efac': '#9ce0be',
+    // ambers
+    '#fffbeb': '#fff6e6', '#fef3c7': '#fff1d6', '#fef9c3': '#fff1d6', '#fde68a': '#ffd59a', '#efe1b3': '#ffe3b3',
+    '#fbbf24': '#fdab3d', '#f59e0b': '#fdab3d', '#d97706': '#fdab3d', '#b58a00': '#c98a1b',
+    '#92400e': '#9d5d00', '#854d0e': '#9d5d00', '#78350f': '#9d5d00', '#b45309': '#9d5d00', '#7c2d12': '#9d5d00',
+    // reds
+    '#fee2e2': '#fde8eb', '#fff5f5': '#fde8eb', '#fff1f3': '#fde8eb', '#fde2e7': '#fde8eb',
+    '#fca5a5': '#f5b6c0', '#f4c7ce': '#f5b6c0', '#dc2626': '#e2445c', '#ef4444': '#e2445c',
+    '#b91c1c': '#d83a52', '#991b1b': '#d83a52', '#c00000': '#d83a52', '#9f1239': '#d83a52', '#9d174d': '#d83a52',
+    '#fce7f3': '#fde8eb',
+    // purples
+    '#7c3aed': '#a25ddc', '#5b21b6': '#7e3b8a', '#4a1a6e': '#7e3b8a', '#ede9fe': '#efe5fa', '#cffafe': '#e6f7ff'
   };
-  var ACCENT = { amber: AMBER, green: GREEN, red: ORANGE, blue: BLUE, purple: PURPLE };
-  var cache = {};
-  function parse(c) {
-    if (typeof c !== 'string') return null;
-    c = c.trim().toLowerCase();
-    if (cache[c]) return cache[c];
-    var r = null, m;
-    if ((m = /^#([0-9a-f]{3})$/.exec(c))) r = [parseInt(m[1][0] + m[1][0], 16), parseInt(m[1][1] + m[1][1], 16), parseInt(m[1][2] + m[1][2], 16), 1];
-    else if ((m = /^#([0-9a-f]{6})([0-9a-f]{2})?$/.exec(c))) r = [parseInt(m[1].slice(0, 2), 16), parseInt(m[1].slice(2, 4), 16), parseInt(m[1].slice(4, 6), 16), m[2] ? parseInt(m[2], 16) / 255 : 1];
-    else if ((m = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)$/.exec(c))) r = [+m[1], +m[2], +m[3], m[4] == null ? 1 : +m[4]];
-    else if (c === 'white') r = [255, 255, 255, 1];
-    else if (c === 'black') r = [0, 0, 0, 1];
-    if (r) cache[c] = r;
-    return r;
-  }
-  function lin(v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }
-  function lum(p) { return 0.2126 * lin(p[0]) + 0.7152 * lin(p[1]) + 0.0722 * lin(p[2]); }
-  // How far a colour is from grey, 0 to 255. The tailwind greys the planner was written with (#111827, #6b7280...) read as slightly blue, so they are told apart from real hues by this, not by HSV saturation.
-  function chroma(p) { return Math.max(p[0], p[1], p[2]) - Math.min(p[0], p[1], p[2]); }
-  function hueName(p) {
-    var r = p[0] / 255, g = p[1] / 255, b = p[2] / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn, h;
-    if (d === 0) return 'neutral';
-    if (mx === r) h = ((g - b) / d) % 6; else if (mx === g) h = (b - r) / d + 2; else h = (r - g) / d + 4;
-    h = Math.round(h * 60); if (h < 0) h += 360;
-    if (h >= 345 || h < 15) return 'red';
-    if (h < 56) return 'amber';
-    if (h < 171) return 'green';
-    if (h < 251) return 'blue';
-    return 'purple';
-  }
-  var BRAND = { '#ee1a42': 1, '#ed1b42': 1, '#c8123a': 1, '#c8102e': 1 };
-  var SELECTED_FILL = { '#111827': 1, '#374151': 1, '#1f2937': 1 };
-  var ACTION_FILL = { '#1d4ed8': 1, '#059669': 1, '#1d6f42': 1, '#0369a1': 1, '#2563eb': 1, '#f59e0b': 1, '#ee1a42': 1, '#c8123a': 1, '#0c7c59': 1 };
-
-  // Text: always white or a bright status colour, never grey.
-  function textColour(c) {
-    var p = parse(c); if (!p) return c;
-    var k = String(c).trim().toLowerCase();
-    if (BRAND[k]) return RED;
-    if (chroma(p) < 50) return '#fff';
-    if (p[3] < 0.5) return c;
-    if (lum(p) < 0.45) return ACCENT[hueName(p)] || '#fff';
-    return c;
-  }
-  // Surfaces: light fills become dark surfaces or a translucent tint of their own hue.
-  function fillColour(c) {
-    var p = parse(c); if (!p) return c;
-    var k = String(c).trim().toLowerCase();
-    if (k === '#fff' || k === '#ffffff') return SURF2;
-    if (p[3] < 0.5) return c;
-    var L = lum(p);
-    if (L > 0.55) {
-      if (chroma(p) < 12) return L > 0.88 ? SURF1 : SURF3;
-      return TINT[hueName(p)] || SURF3;
-    }
-    if (chroma(p) < 50 && !(p[0] === p[1] && p[1] === p[2]) && L > 0.003) return SURF3;
-    return c;
-  }
-  function lineColour(c) {
-    var p = parse(c); if (!p) return c;
-    if (p[3] < 0.5) return c;
-    var L = lum(p), k = String(c).trim().toLowerCase();
-    if (BRAND[k]) return RED;
-    if (chroma(p) < 30) return L > 0.05 ? 'rgba(255,255,255,.25)' : c;
-    if (L > 0.55) { var q = ACCENT[hueName(p)]; var a = parse(q || '#ffffff'); return 'rgba(' + a[0] + ',' + a[1] + ',' + a[2] + ',.5)'; }
-    return c;
-  }
-  function inStr(str, fn) { return String(str).replace(/#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)/g, function (m) { return fn(m); }); }
+  function swap(m) { return MAP[m.toLowerCase()] || m; }
+  function inStr(str) { return String(str).replace(/#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b/g, swap); }
   function px(v) { return typeof v === 'number' ? v : (typeof v === 'string' && /^[\d.]+px$/.test(v) ? parseFloat(v) : null); }
-  function size(n) { return n <= 13 ? 14 : n === 14 ? 15 : n === 15 ? 16 : n === 16 ? 18 : n + 3; }
-  function radius(n) { return n >= 18 ? 9999 : n >= 7 ? 8 : n > 0 ? 4 : n; }
-
+  function size(n) { return n <= 10 ? 12 : n <= 12 ? 13 : n; }
+  var COLOUR_KEYS = ['color', 'backgroundColor', 'background', 'border', 'borderTop', 'borderBottom', 'borderLeft', 'borderRight',
+    'borderColor', 'borderTopColor', 'borderBottomColor', 'borderLeftColor', 'borderRightColor', 'outline', 'fill', 'stroke', 'boxShadow'];
   var memo = typeof WeakMap === 'function' ? new WeakMap() : null;
   function themeStyle(type, st) {
-    var o = {}, k, v;
+    var o = {}, k;
     for (k in st) o[k] = st[k];
-    var isBtn = type === 'button' || type === 'label' || type === 'a';
-    var field = type === 'input' || type === 'select' || type === 'textarea';
-    // fonts
     if ('fontFamily' in o) o.fontFamily = FONT;
-    if (o.fontStyle === 'italic') o.fontStyle = 'normal';
-    if (typeof o.fontWeight === 'number' || /^\d+$/.test(String(o.fontWeight || ''))) o.fontWeight = +o.fontWeight >= 600 ? 700 : 400;
     var fs = px(o.fontSize); if (fs != null) o.fontSize = size(fs);
-    if (typeof o.letterSpacing === 'number' ? o.letterSpacing < 0 : /^-/.test(String(o.letterSpacing || ''))) o.letterSpacing = 0;
-    if ('boxShadow' in o) {
-      var bs = String(o.boxShadow);
-      o.boxShadow = /^0 0 0 1px/.test(bs) ? '0 0 0 1px rgba(255,255,255,.25)' : 'none';
-    }
-    // Dimming text makes it grey, so nothing is dimmed: past and empty states are told apart by their content.
-    if (o.opacity != null && +o.opacity < 1) o.opacity = 1;
-    var br = px(o.borderRadius); if (br != null) o.borderRadius = radius(br);
-    // fills
-    var filled = null;
-    ['backgroundColor', 'background'].forEach(function (key) {
-      var val = o[key]; if (typeof val !== 'string') return;
-      var low = val.trim().toLowerCase();
-      if (/gradient/.test(low)) {
-        var first = (low.match(/#[0-9a-f]{3,8}\b|rgba?\([^)]*\)/) || [''])[0];
-        var fk = first.toLowerCase();
-        if (isBtn && (ACTION_FILL[fk] || BRAND[fk])) { o[key] = ORANGE; filled = 'action'; }
-        else o[key] = fillColour(first) || SURF2;
-        return;
-      }
-      if (!parse(low) && !/^#/.test(low)) return;
-      if (isBtn && ACTION_FILL[low]) { o[key] = ORANGE; filled = 'action'; return; }
-      if (isBtn && SELECTED_FILL[low]) { o[key] = '#fff'; filled = 'selected'; return; }
-      var f = fillColour(val);
-      if (isBtn && f === SURF2) f = 'rgba(255,255,255,.1)';
-      o[key] = f;
-    });
-    if (field && o.backgroundColor !== 'transparent' && o.background !== 'transparent' && (o.backgroundColor || o.background)) { o.backgroundColor = SURF3; delete o.background; }
-    // text
-    if (typeof o.color === 'string') o.color = textColour(o.color);
-    if (filled) o.color = '#000';
-    if (o.fill && typeof o.fill === 'string' && /^#/.test(o.fill)) o.fill = textColour(o.fill);
-    // lines
-    ['border', 'borderTop', 'borderBottom', 'borderLeft', 'borderRight', 'outline'].forEach(function (key) {
-      if (typeof o[key] === 'string' && /#|rgb/.test(o[key])) o[key] = inStr(o[key], lineColour);
-    });
-    ['borderColor', 'borderTopColor', 'borderBottomColor', 'borderLeftColor', 'borderRightColor'].forEach(function (key) {
-      if (typeof o[key] === 'string') o[key] = lineColour(o[key]);
-    });
-    if (field) { if (o.color == null) o.color = '#fff'; }
+    var br = px(o.borderRadius); if (br != null && br > 8 && br < 18) o.borderRadius = 8;
+    COLOUR_KEYS.forEach(function (key) { if (typeof o[key] === 'string' && /#/.test(o[key])) o[key] = inStr(o[key]); });
     return o;
   }
-  // The brand look has no emoji, so any that the planner puts in its labels are dropped (symbols like the warning sign stay).
-  var EMOJI = /[\u{1F300}-\u{1FAFF}\u{1F000}-\u{1F2FF}\uFE0F\u200D]\s?/gu;
+  var EMOJI = /[\u{1F300}-\u{1FAFF}\u{1F000}-\u{1F2FF}️‍]\s?/gu;
   function noEmoji(v) {
     if (typeof v === 'string') return v.replace(EMOJI, '');
     if (Array.isArray(v)) { var ch = false, r = v.map(function (x) { var y = typeof x === 'string' ? noEmoji(x) : x; if (y !== x) ch = true; return y; }); return ch ? r : v; }
@@ -163,34 +75,33 @@
 
   var css = document.createElement('style');
   css.textContent = [
-    "html,body{background:" + SURF1 + " !important;color:#fff;min-height:100vh;font-family:" + FONT + " !important;font-size:16px;color-scheme:dark;}",
+    "html,body{background:#f6f7fb !important;color:#323338;min-height:100vh;font-family:" + FONT + " !important;font-size:14px;color-scheme:light;}",
     "body,button,input,select,textarea{font-family:" + FONT + " !important;}",
     "button{font-size:inherit;}",
-    "button:hover{filter:brightness(1.12);}",
-    "button:disabled,input:disabled,select:disabled,textarea:disabled{color:#fff !important;-webkit-text-fill-color:#fff;opacity:1;cursor:not-allowed;border-style:dashed !important;}",
-    "button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid " + ORANGE + " !important;outline-offset:1px;}",
-    "input,select,textarea{border-radius:4px !important;color:#fff;border:1px solid rgba(255,255,255,.25);}",
-    "input:not([type=checkbox]):not([type=radio]):not([type=file]),select,textarea{background:" + SURF3 + ";min-height:32px;}",
-    "input:focus,select:focus,textarea:focus{border-color:" + ORANGE + " !important;}",
-    "input::placeholder,textarea::placeholder{color:#fff;opacity:1;font-weight:400;}",
-    "input[type=checkbox],input[type=radio]{accent-color:" + ORANGE + ";}",
-    "select option{background:" + SURF2 + ";color:#fff;}",
-    "table{border-radius:8px;border-collapse:collapse;}",
-    "tbody tr:hover{background:" + SURF3 + " !important;}",
-    "a{color:" + BLUE + ";}",
-    "::selection{background:rgba(255,120,18,.45);color:#fff;}",
+    "button:hover{filter:brightness(0.95);}",
+    "button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #0073ea !important;outline-offset:1px;}",
+    "input,select,textarea{border-radius:4px !important;color:#323338;}",
+    "input:not([type=checkbox]):not([type=radio]):not([type=file]),select,textarea{min-height:32px;border:1px solid #c3c6d4;background:#fff;}",
+    "input:hover,select:hover,textarea:hover{border-color:#323338;}",
+    "input:focus,select:focus,textarea:focus{border-color:#0073ea !important;}",
+    "input[type=checkbox],input[type=radio]{accent-color:#0073ea;}",
+    "table{border-collapse:collapse;}",
+    "tbody tr:hover{background:#f5f6f8 !important;}",
+    "a{color:#0073ea;}",
+    "::selection{background:#cce5ff;color:#323338;}",
     "::-webkit-scrollbar{width:10px;height:10px;}",
-    "::-webkit-scrollbar-thumb{background:#484848;border-radius:6px;}",
-    "::-webkit-scrollbar-thumb:hover{background:#5c5c5c;}",
+    "::-webkit-scrollbar-thumb{background:#c3c6d4;border-radius:6px;}",
     "::-webkit-scrollbar-track{background:transparent;}",
     ".pb-wordmark{font-style:italic !important;letter-spacing:0 !important;}",
+    ".mi-nav-btn:not(.active):hover{background:#dcdfec !important;filter:none;}",
+    ".mi-row:hover{background:#f5f6f8;}",
     ".mi-shell{animation:miFade .2s ease;}",
     "@keyframes miFade{from{opacity:.7;}to{opacity:1;}}"
   ].join('\n');
   document.head.appendChild(css);
   var fl = document.createElement('link');
   fl.rel = 'stylesheet';
-  fl.href = 'https://fonts.googleapis.com/css2?family=Carlito:wght@400;700&display=swap';
+  fl.href = 'https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap';
   document.head.appendChild(fl);
 })();
 var pbh = React.createElement;
@@ -207,6 +118,13 @@ const SUPA_TABLE = "mi_planner_state";
 const SUPA_ROW = "v2_main";
 const SUPA_CRE = "v2_creatives";
 const V1_MAIN = "default";
+// Key-order-independent JSON, so a row read back from the store compares equal to the same data held here.
+function canonJSON(v) {
+  if (v === null || typeof v !== 'object') return JSON.stringify(v === undefined ? null : v);
+  if (Array.isArray(v)) return '[' + v.map(function (x) { return x === undefined ? 'null' : canonJSON(x); }).join(',') + ']';
+  return '{' + Object.keys(v).sort().filter(function (k) { return v[k] !== undefined && typeof v[k] !== 'function'; })
+    .map(function (k) { return JSON.stringify(k) + ':' + canonJSON(v[k]); }).join(',') + '}';
+}
 const V1_CRE = "creatives";
 const SUPA_HDRS = {
   "apikey": SUPA_KEY,
@@ -253,8 +171,8 @@ function snapToSunday(iso) {
   return localISO(d);
 }
 const SV = "5";
-const BUILD = "16 Nov 2026";
-const BUILD_TIME = "9:26pm AEDT";
+const BUILD = "28 Nov 2026";
+const BUILD_TIME = "10:25am AEDT";
 const fmt = s => s ? s.split('-').reverse().join('/') : '—';
 const fmtShort = s => s ? s.split('-').reverse().join('/').slice(0, 5) : '';
 const CATS = ["AFL", "NRL", "NFL", "NBA", "MLB", "Racing", "Foxcatcher/StatMate", "World Cup", "Other"];
@@ -4201,7 +4119,294 @@ var NAV_LOGOS = {
   espn: { src: 'data:image/png;base64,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', h: 12 },
   seven: { src: 'data:image/png;base64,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', h: 22 },
 };
+// ---- Sports Calendar ----
+// The big events PointsBet plans around, in Melbourne dates. The master list is the monday.com
+// "Upcoming Event Calendar" board; this tab reads the copy kept in the shared store (row v2_sports) and falls
+// back to the snapshot below. It flags what lands in the MI week, clash days, and Gold/Silver events with no
+// event-specific creative in the library, with a draft brief for Shannon (never sent from here).
+const SPORTS_ROW = "v2_sports";
+const SPORTS_SNAPSHOT_DATE = "2026-11-28";
+const SPORTS_SEED = [{"id":"12742037123","name":"EPL Season 26/27","sport":"Soccer","tier":"Gold","start":"2026-08-22","end":"2027-05-28","kind":"season"},{"id":"12616651521","name":"NBA Season 26/27","sport":"Basketball","tier":"Gold","start":"2026-10-21","end":"2027-06-21","kind":"season"},{"id":"13364649349","name":"Aus Open of Golf","sport":"Golf","tier":"Bronze","start":"2026-12-03","end":"2026-12-06"},{"id":"13663685799","name":"AUS vs NZ - First Test - Perth Stadium","sport":"Cricket","tier":"Silver","start":"2026-12-09","end":"2026-12-13","note":"Days start 1:20pm Melbourne"},{"id":"13663685530","name":"NBA Cup Final","sport":"Basketball","tier":"Bronze","start":"2026-12-12","end":"2026-12-12"},{"id":"13663692354","name":"BBL|16 Season","sport":"Cricket","tier":"Silver","start":"2026-12-12","end":"2027-01-26","kind":"season","note":"Opener reported in Chennai (one source)"},{"id":"13663700127","name":"UFC 335 - Oliveira v Lopes - Las Vegas","sport":"UFC","tier":"Bronze","start":"2026-12-13","end":"2026-12-13"},{"id":"13663685898","name":"AUS vs NZ - Second Test - Adelaide Oval","sport":"Cricket","tier":"Silver","start":"2026-12-17","end":"2026-12-21","note":"Days start 11:30am Melbourne"},{"id":"13663685897","name":"NFL Christmas Games","sport":"NFL","tier":"Silver","start":"2026-12-25","end":"2026-12-26","note":"Fri 25 Dec 12:15pm, then Sat 26 Dec from 5am (Melbourne)","kw":["christmas"]},{"id":"13663669024","name":"Boxing Day Test - AUS v NZ - MCG","sport":"Cricket","tier":"Gold","start":"2026-12-26","end":"2026-12-30","note":"Days start 10:30am","kw":["boxing day"]},{"id":"13663692455","name":"NBA Christmas Day Games","sport":"Basketball","tier":"Silver","start":"2026-12-26","end":"2026-12-26","note":"Five games, 4am to 2:30pm Melbourne","kw":["christmas"]},{"id":"13663685826","name":"AUS vs NZ - New Year's Test - SCG","sport":"Cricket","tier":"Silver","start":"2027-01-04","end":"2027-01-08","note":"Days start 10:30am Melbourne","kw":["new year","pink test"]},{"id":"13663692353","name":"AFC Asian Cup - Saudi Arabia (Socceroos)","sport":"Soccer","tier":"Silver","start":"2027-01-08","end":"2027-02-06","kw":["asian cup","socceroos"]},{"id":"13663727866","name":"Australian Open - Melbourne Park","sport":"Tennis","tier":"Gold","start":"2027-01-11","end":"2027-01-31","note":"Finals Sat 30 and Sun 31 Jan","kw":["australian open","ao "]},{"id":"13663685899","name":"Magic Millions Raceday - Gold Coast","sport":"Horse Racing","tier":"Silver","start":"2027-01-16","end":"2027-01-16","kw":["magic millions"]},{"id":"13663685531","name":"NFL Wild Card Weekend","sport":"NFL","tier":"Silver","start":"2027-01-17","end":"2027-01-19"},{"id":"13663700153","name":"NFL Divisional Round","sport":"NFL","tier":"Silver","start":"2027-01-24","end":"2027-01-25"},{"id":"13663692150","name":"BBL|16 Final (Australia Day)","sport":"Cricket","tier":"Silver","start":"2027-01-26","end":"2027-01-26"},{"id":"13663686006","name":"UFC 336 - Van v Kape - Toronto","sport":"UFC","tier":"Bronze","start":"2027-01-31","end":"2027-01-31"},{"id":"13663685529","name":"NFL Conference Championships","sport":"NFL","tier":"Silver","start":"2027-02-01","end":"2027-02-01","note":"Two games, approx 7am and 10:30am"},{"id":"13663700264","name":"UFC Fight Night Sydney - Salkilld v Saint-Denis","sport":"UFC","tier":"Silver","start":"2027-02-07","end":"2027-02-07","note":"Main card from 12pm Sydney"},{"id":"13663692450","name":"Lightning Stakes Day - Flemington","sport":"Horse Racing","tier":"Silver","start":"2027-02-13","end":"2027-02-13","kw":["lightning"]},{"id":"13663700130","name":"Super Bowl LXI - SoFi Stadium","sport":"NFL","tier":"Gold","start":"2027-02-15","end":"2027-02-15","note":"Kick-off approx 10:30am Melbourne","kw":["super bowl"]},{"id":"13663700131","name":"Blue Diamond Day - Caulfield","sport":"Horse Racing","tier":"Silver","start":"2027-02-20","end":"2027-02-20","kw":["blue diamond"]},{"id":"13663700154","name":"UFC 337 - Orlando","sport":"UFC","tier":"Bronze","start":"2027-02-21","end":"2027-02-21"},{"id":"13663701280","name":"NBA All-Star Game - Phoenix","sport":"Basketball","tier":"Bronze","start":"2027-02-22","end":"2027-02-22"},{"id":"13663680100","name":"NRL Season 2027 (GF TBC)","sport":"NRL","tier":"Gold","start":"2027-02-28","end":"2027-10-03","kind":"season"},{"id":"13663678880","name":"NRL Las Vegas - Season Opener","sport":"NRL","tier":"Gold","start":"2027-02-28","end":"2027-02-28","note":"Sat 27 Feb local in Las Vegas; times TBC","kw":["vegas"]},{"id":"13663679187","name":"Newmarket Day - Flemington","sport":"Horse Racing","tier":"Silver","start":"2027-03-06","end":"2027-03-06","kw":["newmarket"]},{"id":"13663746028","name":"NRL Round 1 - Perth Bears debut v Manly - Perth","sport":"NRL","tier":"Silver","start":"2027-03-07","end":"2027-03-07"},{"id":"13663679186","name":"AUS vs ENG - 150th Anniversary Test - MCG","sport":"Cricket","tier":"Gold","start":"2027-03-11","end":"2027-03-15","note":"Day-night, pink ball, from 2pm","kw":["150th","anniversary test","centenary"]},{"id":"13663701278","name":"Bahrain GP (F1 season opener)","sport":"F1","tier":"Bronze","start":"2027-03-15","end":"2027-03-15"},{"id":"13663678879","name":"AFL Season Opener - Swans v Cats - SCG","sport":"AFL","tier":"Silver","start":"2027-03-17","end":"2027-03-17","note":"7:30pm"},{"id":"13663678881","name":"AFL Season 2027","sport":"AFL","tier":"Gold","start":"2027-03-17","end":"2027-10-02","kind":"season"},{"id":"13663701297","name":"Golden Slipper Day - Rosehill","sport":"Horse Racing","tier":"Gold","start":"2027-03-20","end":"2027-03-20","note":"Five Group 1s incl. the $5M Slipper","kw":["slipper"]},{"id":"13663746132","name":"Richmond v Carlton - MCG","sport":"AFL","tier":"Silver","start":"2027-03-20","end":"2027-03-20","note":"12:35pm"},{"id":"13663746069","name":"Saudi Arabian GP","sport":"F1","tier":"Bronze","start":"2027-03-22","end":"2027-03-22"},{"id":"13663701279","name":"MLB 2027 Season","sport":"Baseball","tier":"Bronze","start":"2027-03-25","end":"2027-09-27","kind":"season","note":"Season depends on the MLB labour deal"},{"id":"13663678878","name":"Australian Cup Day - Flemington","sport":"Horse Racing","tier":"Silver","start":"2027-03-27","end":"2027-03-27","kw":["australian cup"]},{"id":"13663701277","name":"Australian Grand Prix - Albert Park","sport":"F1","tier":"Silver","start":"2027-04-02","end":"2027-04-04","note":"Race Sun 4 Apr; daylight saving ends that morning","kw":["grand prix","f1"]},{"id":"13663746040","name":"The Championships Day 1 - Randwick","sport":"Horse Racing","tier":"Gold","start":"2027-04-03","end":"2027-04-03","note":"Doncaster Mile, TJ Smith, Australian Derby","kw":["championships","doncaster"]},{"id":"13663679111","name":"AFL Gather Round - South Australia","sport":"AFL","tier":"Silver","start":"2027-04-08","end":"2027-04-11","kw":["gather round"]},{"id":"13663746029","name":"The Masters - Augusta","sport":"Golf","tier":"Bronze","start":"2027-04-09","end":"2027-04-12"},{"id":"13663680513","name":"The Championships Day 2 - Randwick","sport":"Horse Racing","tier":"Silver","start":"2027-04-10","end":"2027-04-10","note":"Queen Elizabeth Stakes, Sydney Cup","kw":["championships","queen elizabeth","sydney cup"]},{"id":"13663746133","name":"Japanese GP","sport":"F1","tier":"Bronze","start":"2027-04-11","end":"2027-04-11"},{"id":"13663701290","name":"Chinese GP","sport":"F1","tier":"Bronze","start":"2027-04-18","end":"2027-04-18"},{"id":"13663746226","name":"NBA Playoffs Begin","sport":"Basketball","tier":"Silver","start":"2027-04-18","end":"2027-04-18","kw":["playoffs"]},{"id":"13663679183","name":"Anzac Day - Storm v Rabbitohs","sport":"NRL","tier":"Silver","start":"2027-04-25","end":"2027-04-25","kw":["anzac"]},{"id":"13663701291","name":"AFL Anzac Day Match (TBC)","sport":"AFL","tier":"Silver","start":"2027-04-25","end":"2027-04-25","note":"Fixture not released","kw":["anzac"]},{"id":"13663701790","name":"Miami GP","sport":"F1","tier":"Bronze","start":"2027-05-03","end":"2027-05-03"},{"id":"13663701292","name":"NRL Magic Round - Suncorp","sport":"NRL","tier":"Silver","start":"2027-05-13","end":"2027-05-16","kw":["magic round"]},{"id":"13663746178","name":"Doomben 10,000 Day","sport":"Horse Racing","tier":"Bronze","start":"2027-05-15","end":"2027-05-15"},{"id":"13663680189","name":"PGA Championship - Frisco","sport":"Golf","tier":"Bronze","start":"2027-05-21","end":"2027-05-24"},{"id":"13663678997","name":"Canadian GP","sport":"F1","tier":"Bronze","start":"2027-05-24","end":"2027-05-24"},{"id":"13663679197","name":"State of Origin I - Suncorp (TBC)","sport":"NRL","tier":"Gold","start":"2027-05-26","end":"2027-05-26","note":"Date from one source; NRL yet to confirm","kw":["origin"]},{"id":"13663701457","name":"Queensland Derby Day - Eagle Farm","sport":"Horse Racing","tier":"Bronze","start":"2027-05-29","end":"2027-05-29"},{"id":"13663678996","name":"NBA Finals (dates TBC)","sport":"Basketball","tier":"Gold","start":"2027-06-04","end":"2027-06-21","note":"Finals dates not set","kw":["nba finals"]},{"id":"13663679184","name":"A-League Men Grand Final (TBC)","sport":"Soccer","tier":"Bronze","start":"2027-06-05","end":"2027-06-06"},{"id":"13663701342","name":"UEFA Champions League Final - Spain","sport":"Soccer","tier":"Silver","start":"2027-06-06","end":"2027-06-06"},{"id":"13663680529","name":"Monaco GP","sport":"F1","tier":"Bronze","start":"2027-06-06","end":"2027-06-06"},{"id":"13663680190","name":"Stradbroke Day - Eagle Farm","sport":"Horse Racing","tier":"Silver","start":"2027-06-12","end":"2027-06-12","kw":["stradbroke"]},{"id":"13663746181","name":"French Open Finals","sport":"Tennis","tier":"Bronze","start":"2027-06-12","end":"2027-06-13"},{"id":"13663701814","name":"King's Birthday - Collingwood v Melbourne (TBC)","sport":"AFL","tier":"Gold","start":"2027-06-14","end":"2027-06-14","note":"Fixture not released; traditional match","kw":["king's birthday","kings birthday","big freeze"]},{"id":"13663680531","name":"State of Origin II - Eden Park, Auckland","sport":"NRL","tier":"Gold","start":"2027-06-16","end":"2027-06-16","kw":["origin"]},{"id":"13663746180","name":"US Open (Golf) - Pebble Beach","sport":"Golf","tier":"Bronze","start":"2027-06-18","end":"2027-06-21"},{"id":"13663746175","name":"Portuguese GP","sport":"F1","tier":"Bronze","start":"2027-06-21","end":"2027-06-21"},{"id":"13663746184","name":"FIFA Women's World Cup - Brazil (Matildas)","sport":"Soccer","tier":"Silver","start":"2027-06-25","end":"2027-07-26","kw":["women's world cup","matildas"]},{"id":"13663701909","name":"Rugby World Cup 2027 - Australia","sport":"Rugby Union","tier":"Gold","start":"2027-10-01","end":"2027-11-13","note":"Home World Cup; brief early for lead time","kw":["rugby world cup"]}];
+const SPORT_COL = { Tennis: '#fdab3d', Soccer: '#00c875', Cricket: '#df2f4a', Olympics: '#007eb5', NFL: '#9d50dd',
+  'Rugby Union': '#c4c4c4', AFL: '#037f4c', NRL: '#579bfc', Golf: '#cab641', Basketball: '#ffcb00', Boxing: '#333333',
+  'E-Sports': '#bb3354', Baseball: '#ff007f', F1: '#ff5ac4', UFC: '#784bd1', 'Horse Racing': '#9cd326', Elections: '#66ccff',
+  'Car Racing': '#757575' };
+const TIER_COL = { Gold: '#fdab3d', Silver: '#c4c4c4', Bronze: '#df2f4a', Other: '#333333' };
+const SPORT_STATUS_COL = { LIVE: '#fdab3d', 'TO COME': '#00c875', FINISHED: '#df2f4a' };
+// Which of our booked networks carry each sport (drives the MI side of the calendar).
+const SPORT_NETS = { NFL: ['ESPN', 'SEN'], Basketball: ['ESPN'], Baseball: ['ESPN'], 'Horse Racing': ['RDC'], AFL: ['Fox Footy', 'SEN'], NRL: ['Tapt'] };
+// Library category that holds evergreen creative for each sport.
+const SPORT_CAT = { NFL: 'NFL', Basketball: 'NBA', Baseball: 'MLB', 'Horse Racing': 'Racing', AFL: 'AFL', NRL: 'NRL', Soccer: 'World Cup' };
+const GROUP_COLS = ['#579bfc', '#a25ddc', '#00c875', '#fdab3d', '#e2445c', '#66ccff', '#037f4c', '#ff642e'];
+const MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTHS_FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const DOW3 = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+function spDate(iso) { return new Date(iso + 'T00:00:00'); }
+function spAdd(iso, n) { var d = spDate(iso); d.setDate(d.getDate() + n); return localISO(d); }
+function spDays(a, b) { return Math.round((spDate(b) - spDate(a)) / 86400000); }
+function spDay(iso) { var d = spDate(iso); return DOW3[d.getDay()] + ' ' + d.getDate() + ' ' + MON3[d.getMonth()]; }
+function spRange(e) {
+  if (!e.start) return 'TBC';
+  if (!e.end || e.end === e.start) return spDay(e.start);
+  var a = spDate(e.start), b = spDate(e.end);
+  if (a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear()) return DOW3[a.getDay()] + ' ' + a.getDate() + ' to ' + spDay(e.end);
+  return spDay(e.start) + ' to ' + spDay(e.end);
+}
+function spStatus(e) {
+  if (e.end && e.end < TODAY) return 'FINISHED';
+  if (e.start && e.start <= TODAY) return 'LIVE';
+  return 'TO COME';
+}
+function spCountdown(e) {
+  var st = spStatus(e);
+  if (st === 'FINISHED') return 'Done';
+  if (st === 'LIVE') return e.end && e.end !== TODAY ? 'Live, ends ' + spDay(e.end) : 'Today';
+  var n = spDays(TODAY, e.start);
+  if (n === 1) return 'Tomorrow';
+  if (n < 14) return 'in ' + n + ' days';
+  if (n < 70) return 'in ' + Math.round(n / 7) + ' weeks';
+  return 'in ' + Math.round(n / 30.4) + ' months';
+}
+// Words that say what the event is, used to find event-specific creative in the library.
+function spKeywords(e) {
+  if (e.kw && e.kw.length) return e.kw;
+  var n = e.name.replace(/\([^)]*\)/g, ' ').toLowerCase();
+  var parts = n.split(' - ').map(function (p) { return p.trim(); }).filter(function (p) { return p && !/^aus vs /.test(p); });
+  var core = (parts[0] || n).replace(/\b(day|season|games?|match|round|finals?|the|begin|weekend|raceday|20\d\d|\d\d\/\d\d|[ivx]+|lxi)\b/g, ' ').replace(/\s+/g, ' ').trim();
+  return core ? [core] : [];
+}
+function spCoverage(e, creatives) {
+  var live = creatives.filter(function (c) {
+    if (c.end && c.end < TODAY) return false;
+    if (c.end && e.start && c.end < e.start) return false;
+    if (c.air && e.end && c.air > e.end) return false;
+    return true;
+  });
+  var kws = spKeywords(e);
+  var specific = live.filter(function (c) {
+    var t = String(c.title || '').toLowerCase();
+    return kws.some(function (k) { return k && t.indexOf(k) >= 0; });
+  });
+  var cat = SPORT_CAT[e.sport];
+  var evergreen = cat ? live.filter(function (c) { return c.cat === cat; }) : [];
+  if (e.kind === 'season' && evergreen.length) specific = evergreen;
+  return { specific: specific, evergreen: evergreen };
+}
+function spBriefFlag(e, cov) {
+  if (e.kind === 'season' || spStatus(e) !== 'TO COME' || cov.specific.length) return null;
+  var n = e.start ? spDays(TODAY, e.start) : 999;
+  if (e.tier === 'Gold' && n <= 42) return 'need';
+  if (e.tier === 'Silver' && n <= 28) return 'maybe';
+  return null;
+}
+function spShort(e) {
+  var parts = e.name.split(' - ').filter(function (p) { return !/^AUS vs? /i.test(p); });
+  return parts[0] || e.name;
+}
+function spBriefText(e, cov) {
+  var nets = SPORT_NETS[e.sport] || [];
+  var need = e.start ? spAdd(e.start, -10) : null;
+  var lines = [
+    'Hi Shannon,',
+    '',
+    'We would like to brief in new creative for ' + e.name + '.',
+    '',
+    'Event: ' + e.name,
+    'When (Melbourne time): ' + spRange(e) + (e.note ? ' (' + e.note + ')' : ''),
+    'Priority: ' + e.tier,
+    'Where it would run: ' + (nets.length ? nets.join(', ') + ', plus social and digital' : 'Social and digital (no booked TV or radio against this sport)'),
+    'Formats: :15 and :30 TV versions, plus social cut-downs (to confirm)',
+    'Material needed by: ' + (need ? spDay(need) : 'TBC') + ' so the networks can traffic it (and CAD can be done for RDC and Fox)',
+    'Product hook: (add the offer or product angle)',
+    cov.evergreen.length ? 'Currently running: ' + cov.evergreen.slice(0, 3).map(function (c) { return c.keyNumber + ' ' + c.title; }).join('; ') : 'Currently running: nothing in the library for this sport',
+    '',
+    'Regards'
+  ];
+  return lines.join('\n');
+}
+
+function SportsCalendar(props) {
+  var h = React.createElement;
+  var creatives = props.creatives || [], wc = props.wc;
+  var stEv = useState(SPORTS_SEED), events = stEv[0], setEvents = stEv[1];
+  var stSrc = useState({ kind: 'snapshot', date: SPORTS_SNAPSHOT_DATE }), src = stSrc[0], setSrc = stSrc[1];
+  var stQ = useState(''), q = stQ[0], setQ = stQ[1];
+  var stTier = useState('All'), tierF = stTier[0], setTierF = stTier[1];
+  var stRange = useState('90'), range = stRange[0], setRange = stRange[1];
+  var stOnly = useState(false), onlyBrief = stOnly[0], setOnlyBrief = stOnly[1];
+  var stOpen = useState({}), closed = stOpen[0], setClosed = stOpen[1];
+  var stBrief = useState(null), brief = stBrief[0], setBrief = stBrief[1];
+  var stTo = useState(''), shannon = stTo[0], setShannon = stTo[1];
+  var stCopied = useState(false), copied = stCopied[0], setCopied = stCopied[1];
+
+  useEffect(function () {
+    fetch(SUPA_URL + '/rest/v1/' + SUPA_TABLE + '?id=eq.' + SPORTS_ROW + '&select=data,updated_at', { headers: SUPA_HDRS })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (rows) {
+        var row = rows && rows[0];
+        if (row && row.data && row.data.events && row.data.events.length) {
+          setEvents(row.data.events);
+          setSrc({ kind: 'live', date: (row.updated_at || '').slice(0, 10) });
+        }
+      }).catch(function () {});
+    window.storage.get('mi_shannon_email').then(function (v) { if (v && v.value) setShannon(v.value); }).catch(function () {});
+  }, []);
+
+  var weekEnd = spAdd(wc, 6);
+  var rows = events.map(function (e) {
+    var cov = spCoverage(e, creatives);
+    return Object.assign({}, e, { status: spStatus(e), cov: cov, flag: spBriefFlag(e, cov) });
+  });
+  var upcoming = rows.filter(function (e) { return e.status !== 'FINISHED'; });
+  var inWeekAll = upcoming.filter(function (e) { return e.start && e.start <= weekEnd && (e.end || e.start) >= wc; });
+  var inWeek = inWeekAll.filter(function (e) { return e.kind !== 'season'; });
+  var seasonsOn = inWeekAll.filter(function (e) { return e.kind === 'season'; });
+  // Clash days: two or more Gold/Silver events on the same Melbourne day within the next 90 days.
+  var dayMap = {};
+  upcoming.forEach(function (e) {
+    if (e.tier !== 'Gold' && e.tier !== 'Silver' || e.kind === 'season' || !e.start) return;
+    if (e.end && spDays(e.start, e.end) > 4) return;
+    var last = e.end || e.start, d = e.start < TODAY ? TODAY : e.start, guard = 0;
+    while (d <= last && guard++ < 60) { if (spDays(TODAY, d) <= 90) (dayMap[d] = dayMap[d] || []).push(e); d = spAdd(d, 1); }
+  });
+  var clashes = Object.keys(dayMap).filter(function (d) { return dayMap[d].length > 1; }).sort().slice(0, 6);
+  var briefs = upcoming.filter(function (e) { return e.flag; }).sort(function (a, b) { return a.start < b.start ? -1 : 1; });
+
+  var horizon = range === 'all' || range === 'past' ? null : spAdd(TODAY, +range);
+  var shown = rows.filter(function (e) {
+    if (range !== 'past' && e.status === 'FINISHED') return false;
+    if (horizon && e.start && e.start > horizon && e.kind !== 'season') return false;
+    if (tierF !== 'All' && e.tier !== tierF) return false;
+    if (onlyBrief && !e.flag) return false;
+    if (q && (e.name + ' ' + e.sport).toLowerCase().indexOf(q.toLowerCase()) < 0) return false;
+    return true;
+  }).sort(function (a, b) { return (a.start || '9') < (b.start || '9') ? -1 : (a.start === b.start ? (a.name < b.name ? -1 : 1) : 1); });
+  var groups = [];
+  shown.forEach(function (e) {
+    var key = e.kind === 'season' ? 'season' : (e.start || '').slice(0, 7);
+    var g = groups.filter(function (x) { return x.key === key; })[0];
+    if (!g) { g = { key: key, items: [] }; groups.push(g); }
+    g.items.push(e);
+  });
+  groups.sort(function (a, b) { return a.key === 'season' ? -1 : b.key === 'season' ? 1 : a.key < b.key ? -1 : 1; });
+
+  var cell = { padding: '0 12px', height: 40, borderBottom: '1px solid #e6e9ef', borderRight: '1px solid #e6e9ef', fontSize: 14, color: '#323338', whiteSpace: 'nowrap', boxSizing: 'border-box' };
+  var head = Object.assign({}, cell, { height: 36, fontSize: 13, color: '#676879', fontWeight: 400, textAlign: 'center', background: '#fff' });
+  function pill(text, bg, fg) {
+    return h('td', { style: Object.assign({}, cell, { padding: 0 }) },
+      h('div', { style: { height: 39, display: 'flex', alignItems: 'center', justifyContent: 'center', background: bg, color: fg || '#fff', fontSize: 13, fontWeight: 500 } }, text));
+  }
+  function chip(text, bg, fg) {
+    return h('span', { style: { display: 'inline-flex', alignItems: 'center', height: 24, padding: '0 10px', borderRadius: 12, background: bg, color: fg, fontSize: 13, fontWeight: 500, whiteSpace: 'nowrap' } }, text);
+  }
+  function segBtn(label, on, onClick) {
+    return h('button', { key: label, onClick: onClick, style: { height: 32, padding: '0 12px', border: '1px solid ' + (on ? '#0073ea' : '#c3c6d4'), background: on ? '#cce5ff' : '#fff', color: '#323338', borderRadius: 4, fontSize: 14, cursor: 'pointer' } }, label);
+  }
+  function creativeCell(e) {
+    var txt, bg, fg;
+    if (e.cov.specific.length) { txt = e.kind === 'season' ? 'Evergreen running' : 'Creative in library'; bg = '#dff6ea'; fg = '#037f4c'; }
+    else if (e.flag === 'need') { txt = 'Brief needed'; bg = '#fde8eb'; fg = '#d83a52'; }
+    else if (e.flag === 'maybe') { txt = 'Brief?'; bg = '#fff1d6'; fg = '#9d5d00'; }
+    else if (e.cov.evergreen.length) { txt = 'Evergreen only'; bg = '#e6f2ff'; fg = '#0060b9'; }
+    else { txt = 'No creative'; bg = '#f6f7fb'; fg = '#676879'; }
+    var title = e.cov.specific.concat(e.cov.evergreen).slice(0, 4).map(function (c) { return c.keyNumber + ' ' + c.title; }).join('\n');
+    return h('td', { style: cell, title: title || 'Nothing in the library matches this event' }, chip(txt, bg, fg));
+  }
+  function row(e, gc) {
+    var nets = SPORT_NETS[e.sport] || [];
+    return h('tr', { key: e.id || e.name, className: 'mi-row' },
+      h('td', { style: Object.assign({}, cell, { width: 6, padding: 0, background: gc, borderRight: 0 }) }),
+      h('td', { style: Object.assign({}, cell, { whiteSpace: 'normal', height: 'auto', padding: '8px 12px' }) },
+        h('div', { style: { fontSize: 14, color: '#323338' } }, e.name),
+        e.note ? h('div', { style: { fontSize: 13, color: '#676879', marginTop: 2 } }, e.note) : null),
+      pill(e.sport, SPORT_COL[e.sport] || '#c4c4c4', e.sport === 'Basketball' || e.sport === 'Rugby Union' || e.sport === 'Golf' ? '#323338' : '#fff'),
+      pill(e.tier || '', TIER_COL[e.tier] || '#c4c4c4', e.tier === 'Silver' ? '#323338' : '#fff'),
+      pill(e.status, SPORT_STATUS_COL[e.status]),
+      h('td', { style: Object.assign({}, cell, { whiteSpace: 'normal', lineHeight: 1.3 }) },
+        h('div', null, spRange(e)), h('div', { style: { fontSize: 13, color: '#676879' } }, spCountdown(e))),
+      h('td', { style: Object.assign({}, cell, { whiteSpace: 'normal', color: nets.length ? '#323338' : '#676879' }) }, nets.length ? nets.join(', ') : 'Social / digital'),
+      creativeCell(e),
+      h('td', { style: Object.assign({}, cell, { borderRight: 0, textAlign: 'center' }) },
+        e.flag ? h('button', { onClick: function () { setCopied(false); setBrief({ e: e, text: spBriefText(e, e.cov) }); }, style: { height: 30, padding: '0 12px', background: e.flag === 'need' ? '#0073ea' : '#fff', color: e.flag === 'need' ? '#fff' : '#0073ea', border: '1px solid #0073ea', borderRadius: 4, fontSize: 13, cursor: 'pointer' } }, 'Brief Shannon') : null));
+  }
+
+  var weekPanel = h('div', { style: { background: '#fff', border: '1px solid #d0d4e4', borderRadius: 8, padding: '16px 20px', marginBottom: 20, display: 'flex', gap: 32, flexWrap: 'wrap' } },
+    h('div', { style: { flex: '2 1 420px', minWidth: 0 } },
+      h('div', { style: { display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, flexWrap: 'wrap' } },
+        h('span', { style: { fontSize: 16, fontWeight: 600 } }, 'MI week commencing ' + spDay(wc)),
+        h('button', { onClick: function () { props.setWC(spAdd(wc, -7)); }, style: { height: 28, padding: '0 10px', border: '1px solid #c3c6d4', background: '#fff', borderRadius: 4, cursor: 'pointer', fontSize: 13 } }, 'Previous'),
+        h('button', { onClick: function () { props.setWC(spAdd(wc, 7)); }, style: { height: 28, padding: '0 10px', border: '1px solid #c3c6d4', background: '#fff', borderRadius: 4, cursor: 'pointer', fontSize: 13 } }, 'Next')),
+      inWeek.length ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 6 } }, inWeek.map(function (e) {
+        var nets = SPORT_NETS[e.sport] || [];
+        return h('div', { key: 'w' + (e.id || e.name), style: { display: 'flex', alignItems: 'center', gap: 10, fontSize: 14, flexWrap: 'wrap' } },
+          chip(e.tier, TIER_COL[e.tier] || '#c4c4c4', e.tier === 'Silver' ? '#323338' : '#fff'),
+          h('span', { style: { fontWeight: 500 } }, e.name),
+          h('span', { style: { color: '#676879' } }, spRange(e) + (nets.length ? ' · runs on ' + nets.join(', ') : '')));
+      })) : h('div', { style: { fontSize: 14, color: '#676879' } }, 'No one-off events land in this MI week.'),
+      seasonsOn.length ? h('div', { style: { fontSize: 14, color: '#676879', marginTop: 10 } }, 'Seasons running: ' + seasonsOn.map(function (e) { return e.name; }).join(', ')) : null),
+    h('div', { style: { flex: '1 1 300px', minWidth: 0 } },
+      h('div', { style: { fontSize: 16, fontWeight: 600, marginBottom: 10 } }, 'Clash days (next 90 days)'),
+      clashes.length ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 6 } }, clashes.map(function (d) {
+        return h('div', { key: 'c' + d, style: { fontSize: 14 } }, h('span', { style: { fontWeight: 600 } }, spDay(d) + ': '), dayMap[d].map(spShort).join(', '));
+      })) : h('div', { style: { fontSize: 14, color: '#676879' } }, 'No stacked Gold or Silver days coming up.'),
+      h('div', { style: { fontSize: 16, fontWeight: 600, margin: '16px 0 8px' } }, 'Creative to brief'),
+      briefs.length ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 6 } }, briefs.slice(0, 6).map(function (e) {
+        return h('div', { key: 'b' + (e.id || e.name), style: { display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, flexWrap: 'wrap' } },
+          chip(e.flag === 'need' ? 'Gold' : 'Silver', e.flag === 'need' ? '#fde8eb' : '#fff1d6', e.flag === 'need' ? '#d83a52' : '#9d5d00'),
+          h('span', null, spShort(e) + ', ' + spDay(e.start)),
+          h('button', { onClick: function () { setCopied(false); setBrief({ e: e, text: spBriefText(e, e.cov) }); }, style: { marginLeft: 'auto', height: 26, padding: '0 10px', border: '1px solid #0073ea', color: '#0073ea', background: '#fff', borderRadius: 4, fontSize: 13, cursor: 'pointer' } }, 'Brief'));
+      })) : h('div', { style: { fontSize: 14, color: '#676879' } }, 'Every Gold and Silver event in range has creative.')));
+
+  var toolbar = h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 14 } },
+    h('input', { value: q, onChange: function (ev) { setQ(ev.target.value); }, placeholder: 'Search events', style: { width: 220, height: 32, padding: '0 10px', fontSize: 14, boxSizing: 'border-box' } }),
+    h('span', { style: { width: 8 } }),
+    ['All', 'Gold', 'Silver', 'Bronze'].map(function (t) { return segBtn(t, tierF === t, function () { setTierF(t); }); }),
+    h('span', { style: { width: 8 } }),
+    h('select', { value: range, onChange: function (ev) { setRange(ev.target.value); }, style: { height: 32, fontSize: 14, padding: '0 8px' } },
+      h('option', { value: '42' }, 'Next 6 weeks'), h('option', { value: '90' }, 'Next 3 months'), h('option', { value: 'all' }, 'All upcoming'), h('option', { value: 'past' }, 'Include finished')),
+    h('label', { style: { display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 14, marginLeft: 6, cursor: 'pointer' } },
+      h('input', { type: 'checkbox', checked: onlyBrief, onChange: function (ev) { setOnlyBrief(ev.target.checked); } }), 'Needs creative only'),
+    h('span', { style: { marginLeft: 'auto', fontSize: 13, color: '#676879' } },
+      'Source: monday.com Upcoming Event Calendar · ' + (src.kind === 'live' ? 'synced ' + fmt(src.date) : 'snapshot ' + fmt(src.date)) + ' · Melbourne dates'));
+
+  var board = groups.length ? groups.map(function (g, gi) {
+    var gc = g.key === 'season' ? '#676879' : GROUP_COLS[(+g.key.slice(5, 7) - 1) % GROUP_COLS.length];
+    var title = g.key === 'season' ? 'Seasons running' : MONTHS_FULL[+g.key.slice(5, 7) - 1] + ' ' + g.key.slice(0, 4);
+    var isClosed = !!closed[g.key];
+    return h('div', { key: g.key, style: { marginBottom: 28 } },
+      h('button', { onClick: function () { var n = Object.assign({}, closed); n[g.key] = !isClosed; setClosed(n); }, style: { display: 'flex', alignItems: 'center', gap: 8, background: 'none', border: 0, padding: '0 0 8px', cursor: 'pointer', color: gc, fontSize: 18, fontWeight: 600 } },
+        h('span', { style: { display: 'inline-block', width: 12, transform: isClosed ? 'rotate(-90deg)' : 'none' } }, '▾'), title,
+        h('span', { style: { fontSize: 14, fontWeight: 400, color: '#676879' } }, g.items.length + (g.items.length === 1 ? ' event' : ' events'))),
+      isClosed ? null : h('div', { style: { overflowX: 'auto', background: '#fff', borderRadius: 8, border: '1px solid #d0d4e4' } },
+        h('table', { style: { width: '100%', minWidth: 1040, borderCollapse: 'collapse', tableLayout: 'fixed' } },
+          h('colgroup', null, [6, null, 104, 84, 96, 190, 124, 150, 128].map(function (w, i) { return h('col', { key: i, style: w ? { width: w } : null }); })),
+          h('thead', null, h('tr', null,
+            h('th', { style: Object.assign({}, head, { width: 6, padding: 0, background: gc, borderRight: 0 }) }),
+            h('th', { style: Object.assign({}, head, { textAlign: 'left' }) }, 'Event'),
+            h('th', { style: head }, 'Sport'), h('th', { style: head }, 'Tier'), h('th', { style: head }, 'Status'),
+            h('th', { style: head }, 'When (Melbourne)'), h('th', { style: head }, 'Our networks'),
+            h('th', { style: head }, 'Creative'), h('th', { style: Object.assign({}, head, { borderRight: 0 }) }, ''))),
+          h('tbody', null, g.items.map(function (e) { return row(e, gc); })))));
+  }) : h('div', { style: { background: '#fff', border: '1px solid #d0d4e4', borderRadius: 8, padding: 24, fontSize: 14, color: '#676879' } }, 'No events match these filters.');
+
+  var modal = brief ? h('div', { onClick: function (ev) { if (ev.target === ev.currentTarget) setBrief(null); }, style: { position: 'fixed', inset: 0, background: 'rgba(41,47,76,.45)', zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 } },
+    h('div', { style: { width: 'min(720px, 100%)', background: '#fff', borderRadius: 8, padding: 24, boxShadow: '0 6px 20px rgba(0,0,0,.2)' } },
+      h('div', { style: { fontSize: 20, fontWeight: 600, marginBottom: 4 } }, 'Creative brief: ' + brief.e.name),
+      h('div', { style: { fontSize: 14, color: '#676879', marginBottom: 14 } }, 'Draft only. Edit it here, then copy it or open it in your email. Nothing is sent from the planner.'),
+      h('label', { style: { display: 'block', fontSize: 13, color: '#676879', marginBottom: 4 } }, "Shannon's email"),
+      h('input', { value: shannon, onChange: function (ev) { setShannon(ev.target.value); window.storage.set('mi_shannon_email', ev.target.value).catch(function () {}); }, placeholder: 'name@agency.com', style: { width: '100%', height: 32, padding: '0 10px', fontSize: 14, boxSizing: 'border-box', marginBottom: 12 } }),
+      h('textarea', { value: brief.text, onChange: function (ev) { setBrief({ e: brief.e, text: ev.target.value }); }, style: { width: '100%', height: 300, padding: 10, fontSize: 14, lineHeight: 1.45, boxSizing: 'border-box', resize: 'vertical' } }),
+      h('div', { style: { display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 14 } },
+        h('button', { onClick: function () { setBrief(null); }, style: { height: 36, padding: '0 16px', border: '1px solid #c3c6d4', background: '#fff', color: '#323338', borderRadius: 4, fontSize: 14, cursor: 'pointer' } }, 'Close'),
+        h('button', { onClick: function () { try { navigator.clipboard.writeText(brief.text).then(function () { setCopied(true); }); } catch (x) {} }, style: { height: 36, padding: '0 16px', border: '1px solid #0073ea', background: '#fff', color: '#0073ea', borderRadius: 4, fontSize: 14, cursor: 'pointer' } }, copied ? 'Copied' : 'Copy brief'),
+        h('a', { href: 'mailto:' + encodeURIComponent(shannon) + '?subject=' + encodeURIComponent('Creative brief: ' + brief.e.name) + '&body=' + encodeURIComponent(brief.text), style: { display: 'inline-flex', alignItems: 'center', height: 36, padding: '0 16px', background: '#0073ea', color: '#fff', borderRadius: 4, fontSize: 14, textDecoration: 'none' } }, 'Open in email')))) : null;
+
+  return h('div', null, weekPanel, toolbar, board, modal);
+}
+
 var NAV_TABS = [
+  { k: 'sports', label: 'Sports Calendar', icon: 'calendar' },
   { k: 'library', label: 'Library', icon: 'library' },
   { k: 'foxfooty', label: 'Fox Footy', logo: 'fox' },
   { k: 'ussports', label: 'ESPN', logo: 'espn' },
@@ -4216,17 +4421,22 @@ function navIcon(item, active) {
   var h = React.createElement;
   if (item.logo && NAV_LOGOS[item.logo]) {
     var l = NAV_LOGOS[item.logo];
-    return h('img', { src: l.src, alt: '', style: { height: l.h, width: 'auto', display: 'block', filter: 'invert(1)' } });
+    return h('img', { src: l.src, alt: '', style: { height: Math.min(l.h, 18), width: 'auto', maxWidth: 48, objectFit: 'contain', display: 'block' } });
   }
-  var c = '#fff';
+  var c = active ? '#0073ea' : '#676879';
+  if (item.icon === 'calendar') return h('svg', { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: c, strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', style: { display: 'block' } },
+    h('rect', { x: 3, y: 4, width: 18, height: 17, rx: 2 }), h('path', { d: 'M3 9h18M8 2v4M16 2v4' }), h('circle', { cx: 12, cy: 15, r: 1.6, fill: c, stroke: 'none' }));
   return h('svg', { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: c, strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', style: { display: 'block' } },
     h('rect', { x: 3, y: 5, width: 18, height: 15, rx: 2 }), h('path', { d: 'M3 10h18M8 5l1.5 5M13 5l1.5 5' }));
 }
 
 function App() {
-  var stTab = useState('library'),
+  var stTab = useState('sports'),
     tab = stTab[0],
     setTab = stTab[1];
+  // Sidebar can fold down to icons so wide tables get the room back.
+  var stSide = useState(false), sideMin = stSide[0], setSideMin = stSide[1];
+  var SIDE_W = sideMin ? 64 : 208;
   var stPlatform = useState('tv'),
     platform = stPlatform[0],
     setPlatform = stPlatform[1];
@@ -6190,7 +6400,7 @@ function App() {
   }
   function applyMain(row) {
     var d = row.data || {};
-    syncRef.current.mainJson = JSON.stringify(d);
+    syncRef.current.mainJson = canonJSON(d);
     syncRef.current.mainStamp = row.updated_at || '';
     if (d.rots) setAllRots(wrapWeek(d.rots));
     if (d.notes) setAllNotes(wrapWeek(d.notes));
@@ -6210,7 +6420,7 @@ function App() {
   }
   function applyCre(row) {
     var d = row.data || {};
-    syncRef.current.creJson = JSON.stringify(d);
+    syncRef.current.creJson = canonJSON(d);
     syncRef.current.creStamp = row.updated_at || '';
     if (d.creatives) setC(d.creatives.map(function (c) {
       return Object.assign({}, c, {
@@ -6234,7 +6444,7 @@ function App() {
       }])
     }).then(function (r) {
       if (!r.ok) throw new Error('HTTP ' + r.status);
-      syncRef.current[slot + 'Json'] = json;
+      syncRef.current[slot + 'Json'] = canonJSON(JSON.parse(json));
       syncRef.current[slot + 'Stamp'] = stamp;
       setSyncStatus('synced');
     }).catch(function () {
@@ -6312,7 +6522,7 @@ function App() {
   useEffect(function () {
     if (!loaded || !syncRef.current.ready) return;
     var json = JSON.stringify(mainPayload());
-    if (json === syncRef.current.mainJson) return;
+    if (canonJSON(JSON.parse(json)) === syncRef.current.mainJson) return;
     if (syncRef.current.mainTimer) clearTimeout(syncRef.current.mainTimer);
     syncRef.current.mainTimer = setTimeout(function () {
       pushRow(SUPA_ROW, json, 'main');
@@ -6325,7 +6535,7 @@ function App() {
   useEffect(function () {
     if (!loaded || !syncRef.current.ready) return;
     var json = JSON.stringify(crePayload());
-    if (json === syncRef.current.creJson) return;
+    if (canonJSON(JSON.parse(json)) === syncRef.current.creJson) return;
     if (syncRef.current.creTimer) clearTimeout(syncRef.current.creTimer);
     syncRef.current.creTimer = setTimeout(function () {
       pushRow(SUPA_CRE, json, 'cre');
@@ -6519,68 +6729,57 @@ function App() {
   return /*#__PURE__*/React.createElement("div", {
     className: "mi-shell",
     style: {
-      maxWidth: 1380,
-      margin: '0 auto',
-      padding: '0 18px 24px',
-      color: '#111827'
+      marginLeft: SIDE_W,
+      padding: '0 28px 32px',
+      color: '#323338',
+      minHeight: '100vh',
+      boxSizing: 'border-box'
     }
-  }, pbh('div', { style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px 24px', margin: '0 -18px', padding: '16px 32px' } },
-    pbh('div', { style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px 14px' } },
-      pbh('span', { className: 'pb-wordmark', style: { fontSize: 21, fontWeight: 700, textTransform: 'uppercase', lineHeight: 1 } }, pbh('span', { style: { color: '#ed1b42' } }, 'Points'), 'bet'),
-      pbh('span', { 'aria-hidden': 'true', style: { width: 1, height: 20, background: 'rgba(255,255,255,.25)' } }),
-      pbh('span', { style: { fontSize: 21, fontWeight: 700, textTransform: 'uppercase', lineHeight: 1 } }, 'MI Planner'),
-      pbh('span', { style: { fontSize: 14, lineHeight: 1 } }, 'Material Instructions \u00b7 TV \u00b7 Radio \u00b7 Outdoor \u00b7 ', creatives.length, ' creatives')),
+  }, pbh('div', { style: { display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: '12px 24px', padding: '24px 0 16px', marginBottom: 20, borderBottom: '1px solid #e6e9ef' } },
+    pbh('div', null,
+      pbh('div', { style: { fontSize: 26, fontWeight: 600, lineHeight: 1.2, color: '#323338' } }, (NAV_TABS.filter(function (t) { return t.k === tab; })[0] || { label: ({ send: 'Send', outputs: 'Outputs', email: 'Email' })[tab] || 'MI Planner' }).label),
+      pbh('div', { style: { fontSize: 14, color: '#676879', marginTop: 6 } }, 'MI Planner \u00b7 Material Instructions \u00b7 TV \u00b7 Radio \u00b7 Outdoor \u00b7 ', creatives.length, ' creatives')),
     pbh('div', { style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 } },
-      flash && pbh('span', { style: { fontSize: 14, fontWeight: 700, padding: '8px 14px', backgroundColor: '#7ed321', color: '#0a0a0a', borderRadius: 4 } }, flash),
-      pbh('div', { title: 'Build date and time, confirms which version you are viewing', style: { display: 'flex', alignItems: 'center', gap: 10, height: 36, boxSizing: 'border-box', padding: '0 12px', border: '1px solid rgba(255,255,255,.25)', borderRadius: 4, fontSize: 14, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px', lineHeight: 1, fontVariantNumeric: 'tabular-nums' } },
-        pbh('span', { style: { fontWeight: 400 } }, 'Build'), pbh('span', null, BUILD), pbh('span', { style: { fontWeight: 400 } }, BUILD_TIME)))), pbh("div", {
+      flash && pbh('span', { style: { fontSize: 14, fontWeight: 600, padding: '8px 14px', backgroundColor: '#00c875', color: '#fff', borderRadius: 4 } }, flash),
+      pbh('div', { title: 'Build date and time, confirms which version you are viewing', style: { display: 'flex', alignItems: 'center', gap: 8, height: 32, boxSizing: 'border-box', padding: '0 12px', border: '1px solid #d0d4e4', borderRadius: 4, fontSize: 13, color: '#676879', background: '#fff', fontVariantNumeric: 'tabular-nums' } },
+        pbh('span', null, 'Build'), pbh('span', { style: { color: '#323338', fontWeight: 600 } }, BUILD), pbh('span', null, BUILD_TIME)))), pbh("div", {
     style: {
-      display: 'flex',
-      gap: 4,
-      flexWrap: 'wrap',
-      alignItems: 'center',
-      margin: '0 -18px 20px',
-      padding: '0 24px',
-      borderTop: '1px solid rgba(255,255,255,.12)',
-      borderBottom: '1px solid rgba(255,255,255,.12)'
+      position: 'fixed', left: 0, top: 0, bottom: 0, width: SIDE_W, zIndex: 20,
+      display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 2,
+      padding: sideMin ? '16px 8px' : '16px 12px', boxSizing: 'border-box', overflowY: 'auto', overflowX: 'hidden',
+      background: '#ffffff', borderRight: '1px solid #d0d4e4'
     }
-  }, NAV_TABS.filter(function (t) { return !t.hidden || tab === t.k; }).map(function (t) {
+  }, pbh('div', { style: { position: 'relative', padding: sideMin ? '4px 0 12px' : '6px 10px 16px', marginBottom: 8, borderBottom: '1px solid #e6e9ef', minHeight: 32 } },
+      sideMin ? null : pbh('div', { className: 'pb-wordmark', style: { fontSize: 18, fontWeight: 700, textTransform: 'uppercase', lineHeight: 1 } }, pbh('span', { style: { color: '#ed1b42' } }, 'Points'), pbh('span', { style: { color: '#323338' } }, 'bet')),
+      sideMin ? null : pbh('div', { style: { fontSize: 13, color: '#676879', marginTop: 10 } }, 'Media workspace'),
+      sideMin ? null : pbh('div', { style: { fontSize: 16, fontWeight: 600, color: '#323338', marginTop: 2 } }, 'MI Planner'),
+      pbh('button', { onClick: function () { setSideMin(!sideMin); }, title: sideMin ? 'Show the menu' : 'Fold the menu to icons', style: { position: sideMin ? 'static' : 'absolute', top: 2, right: 0, margin: sideMin ? '0 auto' : 0, display: 'flex', alignItems: 'center', justifyContent: 'center', width: sideMin ? '100%' : 28, height: 28, border: '1px solid #d0d4e4', background: '#fff', color: '#676879', borderRadius: 4, cursor: 'pointer', fontSize: 14, padding: 0 } }, sideMin ? '»' : '«')),
+    NAV_TABS.filter(function (t) { return !t.hidden || tab === t.k; }).map(function (t) {
     var item = [t.k, t.label];
     return /*#__PURE__*/React.createElement("button", {
       key: item[0],
+      className: 'mi-nav-btn' + (tab === item[0] ? ' active' : ''),
       onClick: function () {
         setTab(item[0]);
       },
       style: {
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 8,
-        minWidth: 104,
-        height: 64,
-        boxSizing: 'border-box',
-        padding: '0 14px',
-        background: 'none',
-        border: 0,
-        borderBottom: tab === item[0] ? '2px solid #ed1b42' : '2px solid transparent',
-        borderRadius: 0,
-        color: '#fff',
-        fontWeight: tab === item[0] ? 700 : 400,
-        fontSize: 13,
-        textTransform: 'uppercase',
-        letterSpacing: '0.5px',
-        lineHeight: 1,
-        whiteSpace: 'nowrap',
-        cursor: 'pointer'
+        display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: sideMin ? 'center' : 'flex-start', gap: 10,
+        width: '100%', height: 40, boxSizing: 'border-box', padding: sideMin ? 0 : '0 8px',
+        background: tab === item[0] ? '#cce5ff' : 'transparent', border: 0, borderRadius: 4,
+        color: '#323338', fontWeight: tab === item[0] ? 600 : 400, fontSize: 14, lineHeight: 1,
+        whiteSpace: 'nowrap', cursor: 'pointer', textAlign: 'left'
       }
-    }, pbh('span', { style: { display: 'flex', alignItems: 'center', height: 24 } }, navIcon(t, tab === item[0])), pbh('span', null, item[1]));
+      , title: item[1]
+    }, pbh('span', { style: { display: 'flex', alignItems: 'center', justifyContent: 'center', width: 48, height: 24, flex: '0 0 48px' } }, navIcon(t, tab === item[0])), sideMin ? null : pbh('span', null, item[1]));
   }), /*#__PURE__*/React.createElement("span", {
     style: {
-      marginLeft: 'auto',
-      display: 'inline-flex',
+      marginTop: 'auto',
+      display: sideMin ? 'none' : 'flex',
+      flexWrap: 'wrap',
       gap: 6,
-      alignItems: 'center'
+      alignItems: 'center',
+      padding: '12px 4px 4px',
+      borderTop: '1px solid #e6e9ef'
     }
   }, /*#__PURE__*/React.createElement("span", {
     title: syncStatus === 'synced' ? 'Shared data is live — changes sync to everyone with the link' : syncStatus === 'saving' ? 'Saving to cloud…' : syncStatus === 'connecting' ? 'Connecting to cloud…' : 'Cloud sync unavailable — working locally only',
@@ -6621,7 +6820,7 @@ function App() {
     style: {
       display: 'none'
     }
-  })))), tab === 'ussports' && /*#__PURE__*/React.createElement(USSports, {
+  })))), tab === 'sports' && React.createElement(SportsCalendar, { wc: wc, setWC: setWC, creatives: creatives }), tab === 'ussports' && /*#__PURE__*/React.createElement(USSports, {
     wc: wc, setWc: setWC, fmt: fmt, creatives: creatives, isExpired: isExpired,
     US_SHOWTYPES: US_SHOWTYPES, US_SPORT_ORDER: US_SPORT_ORDER,
     CAT_COL: CAT_COL, stripDur: stripDur, DAYS: DAYS, DAY_L: DAY_L, getWeekDates: getWeekDates,
