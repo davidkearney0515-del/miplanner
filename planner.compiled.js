@@ -172,7 +172,7 @@ function snapToSunday(iso) {
 }
 const SV = "5";
 const BUILD = "28 Nov 2026";
-const BUILD_TIME = "5:40pm AEDT";
+const BUILD_TIME = "5:55pm AEDT";
 const fmt = s => s ? s.split('-').reverse().join('/') : '—';
 const fmtShort = s => s ? s.split('-').reverse().join('/').slice(0, 5) : '';
 const CATS = ["AFL", "NRL", "NFL", "NBA", "MLB", "Racing", "Foxcatcher/StatMate", "World Cup", "Other"];
@@ -4229,6 +4229,35 @@ function spBriefText(e, cov) {
   return lines.join('\n');
 }
 
+// IntelligenceBank "Creative Requests" form (PointsBet portal). The planner can't sign in there, so it opens the
+// form in David's browser and lays the brief out field by field, each with a copy button.
+const IB_CREATE_URL = 'https://pointsbet.intelligencebank.com/databases/4e00f70516643440c751757060968052/record/create';
+function spBriefBody(text) {
+  // The email draft without the greeting and sign-off, for the form's Brief Details box.
+  var lines = String(text || '').split('\n');
+  while (lines.length && (/^hi\b/i.test(lines[0].trim()) || !lines[0].trim())) lines.shift();
+  while (lines.length && (/^(regards|thanks|cheers)\b/i.test(lines[lines.length - 1].trim()) || !lines[lines.length - 1].trim())) lines.pop();
+  return lines.join('\n');
+}
+function spIBFields(e, cov, text) {
+  var nets = SPORT_NETS[e.sport] || [];
+  var due = e.start ? spAdd(e.start, -10) : '';
+  if (due && due < TODAY) due = TODAY;
+  var ever = cov.evergreen[0];
+  return [
+    { section: 'Overview', label: 'Request Name', value: spShort(e) + ' ' + (e.start || '').slice(0, 4) + ' - TV and social creative' },
+    { section: 'Overview', label: 'Requestor(s)', value: 'David Kearney' },
+    { section: 'Overview', label: 'Due Date', value: due, hint: '10 days before the event, so networks can traffic it' },
+    { section: 'Overview', label: 'Priority', value: e.tier === 'Gold' ? 'High' : 'Medium', hint: e.tier + ' event' },
+    { section: 'Key Deliverables', label: 'Request Type', value: 'Non Flashtalking', hint: 'TV and social, not display ads' },
+    { section: 'Key Deliverables', label: 'Brief Details', value: spBriefBody(text), long: true },
+    { section: 'Key Deliverables', label: 'Placement', value: nets.length ? nets.join(', ') + ' (TV/radio) and social' : 'Social and digital', hint: 'pick the closest option' },
+    { section: 'Key Deliverables', label: 'Consumer Gambling Message (CGM)', value: 'Current CGM', hint: 'as on the Pull Em Evergreen spots' },
+    { section: 'Key Deliverables', label: 'Do you have asset examples?', value: ever ? 'Yes - link from Asset Library' : 'No', hint: ever ? ever.keyNumber + ' ' + ever.title : '' },
+    { section: 'Production', label: 'Creative Assignee', value: 'Shannon Young (Agency)' }
+  ];
+}
+
 function SportsCalendar(props) {
   var h = React.createElement;
   var creatives = props.creatives || [], wc = props.wc;
@@ -4242,6 +4271,10 @@ function SportsCalendar(props) {
   var stBrief = useState(null), brief = stBrief[0], setBrief = stBrief[1];
   var stTo = useState(''), shannon = stTo[0], setShannon = stTo[1];
   var stCopied = useState(false), copied = stCopied[0], setCopied = stCopied[1];
+  var stIBCopied = useState(''), ibCopied = stIBCopied[0], setIBCopied = stIBCopied[1];
+  function copyText(key, text) {
+    try { navigator.clipboard.writeText(text).then(function () { setIBCopied(key); setTimeout(function () { setIBCopied(function (k) { return k === key ? '' : k; }); }, 1800); }); } catch (x) {}
+  }
   var stSkip = useState({}), skips = stSkip[0], setSkips = stSkip[1];
   var stHid = useState(false), showHidden = stHid[0], setShowHidden = stHid[1];
   var stSkipErr = useState(''), skipErr = stSkipErr[0], setSkipErr = stSkipErr[1];
@@ -4450,8 +4483,28 @@ function SportsCalendar(props) {
           h('tbody', null, g.items.map(function (e) { return row(e, gc); })))));
   }) : h('div', { style: { background: '#fff', border: '1px solid #d0d4e4', borderRadius: 8, padding: 24, fontSize: 14, color: '#676879' } }, 'No events match these filters.');
 
+  function ibSection(b) {
+    var fields = spIBFields(b.e, b.e.cov, b.text), last = '';
+    var btn = { height: 28, padding: '0 10px', border: '1px solid #c3c6d4', background: '#fff', color: '#323338', borderRadius: 4, fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap' };
+    return h('div', { style: { marginTop: 20, paddingTop: 16, borderTop: '1px solid #e6e9ef' } },
+      h('div', { style: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 6 } },
+        h('div', { style: { fontSize: 16, fontWeight: 600 } }, 'IntelligenceBank Creative Request'),
+        h('a', { href: IB_CREATE_URL, target: '_blank', rel: 'noopener', onClick: function () { copyText('Brief Details', spBriefBody(b.text)); },
+          style: { marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', height: 32, padding: '0 14px', background: '#0073ea', color: '#fff', borderRadius: 4, fontSize: 14, textDecoration: 'none' } }, 'Open Creative Request')),
+      h('div', { style: { fontSize: 13, color: '#676879', marginBottom: 10 } }, 'Opens a new request in IntelligenceBank and copies the Brief Details. Copy the other fields across as you go. Date Received fills itself; set Status there.'),
+      fields.map(function (f) {
+        var head = f.section !== last ? h('div', { key: 's' + f.label, style: { fontSize: 13, fontWeight: 600, color: '#676879', textTransform: 'uppercase', letterSpacing: '.03em', margin: '12px 0 4px' } }, f.section) : null;
+        last = f.section;
+        return h(Fragment, { key: f.label }, head,
+          h('div', { style: { display: 'flex', alignItems: f.long ? 'flex-start' : 'center', gap: 12, padding: '6px 0', borderBottom: '1px solid #f0f1f5' } },
+            h('div', { style: { flex: '0 0 190px', fontSize: 14, color: '#676879' } }, f.label),
+            h('div', { style: { flex: '1 1 auto', minWidth: 0, fontSize: 14, color: '#323338', whiteSpace: f.long ? 'pre-wrap' : 'normal', maxHeight: f.long ? 120 : 'none', overflowY: f.long ? 'auto' : 'visible' } },
+              f.value || '\u2014', f.hint ? h('div', { style: { fontSize: 12, color: '#676879', marginTop: 2, whiteSpace: 'normal' } }, f.hint) : null),
+            h('button', { onClick: function () { copyText(f.label, f.value); }, style: btn, 'aria-label': 'Copy ' + f.label }, ibCopied === f.label ? 'Copied' : 'Copy')));
+      }));
+  }
   var modal = brief ? h('div', { onClick: function (ev) { if (ev.target === ev.currentTarget) setBrief(null); }, style: { position: 'fixed', inset: 0, background: 'rgba(41,47,76,.45)', zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 } },
-    h('div', { style: { width: 'min(720px, 100%)', background: '#fff', borderRadius: 8, padding: 24, boxShadow: '0 6px 20px rgba(0,0,0,.2)' } },
+    h('div', { style: { width: 'min(760px, 100%)', maxHeight: 'calc(100vh - 48px)', overflowY: 'auto', boxSizing: 'border-box', background: '#fff', borderRadius: 8, padding: 24, boxShadow: '0 6px 20px rgba(0,0,0,.2)' } },
       h('div', { style: { fontSize: 20, fontWeight: 600, marginBottom: 4 } }, 'Creative brief: ' + brief.e.name),
       h('div', { style: { fontSize: 14, color: '#676879', marginBottom: 14 } }, 'Draft only. Edit it here, then copy it or open it in your email. Nothing is sent from the planner.'),
       h('label', { style: { display: 'block', fontSize: 13, color: '#676879', marginBottom: 4 } }, "Shannon's email"),
@@ -4460,7 +4513,8 @@ function SportsCalendar(props) {
       h('div', { style: { display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 14 } },
         h('button', { onClick: function () { setBrief(null); }, style: { height: 36, padding: '0 16px', border: '1px solid #c3c6d4', background: '#fff', color: '#323338', borderRadius: 4, fontSize: 14, cursor: 'pointer' } }, 'Close'),
         h('button', { onClick: function () { try { navigator.clipboard.writeText(brief.text).then(function () { setCopied(true); }); } catch (x) {} }, style: { height: 36, padding: '0 16px', border: '1px solid #0073ea', background: '#fff', color: '#0073ea', borderRadius: 4, fontSize: 14, cursor: 'pointer' } }, copied ? 'Copied' : 'Copy brief'),
-        h('a', { href: 'mailto:' + encodeURIComponent(shannon) + '?subject=' + encodeURIComponent('Creative brief: ' + brief.e.name) + '&body=' + encodeURIComponent(brief.text), style: { display: 'inline-flex', alignItems: 'center', height: 36, padding: '0 16px', background: '#0073ea', color: '#fff', borderRadius: 4, fontSize: 14, textDecoration: 'none' } }, 'Open in email')))) : null;
+        h('a', { href: 'mailto:' + encodeURIComponent(shannon) + '?subject=' + encodeURIComponent('Creative brief: ' + brief.e.name) + '&body=' + encodeURIComponent(brief.text), style: { display: 'inline-flex', alignItems: 'center', height: 36, padding: '0 16px', background: '#0073ea', color: '#fff', borderRadius: 4, fontSize: 14, textDecoration: 'none' } }, 'Open in email')),
+      ibSection(brief))) : null;
 
   return h('div', null, weekPanel, toolbar, board, modal);
 }
