@@ -172,7 +172,7 @@ function snapToSunday(iso) {
 }
 const SV = "5";
 const BUILD = "28 Nov 2026";
-const BUILD_TIME = "10:25am AEDT";
+const BUILD_TIME = "5:05pm AEDT";
 const fmt = s => s ? s.split('-').reverse().join('/') : '—';
 const fmtShort = s => s ? s.split('-').reverse().join('/').slice(0, 5) : '';
 const CATS = ["AFL", "NRL", "NFL", "NBA", "MLB", "Racing", "Foxcatcher/StatMate", "World Cup", "Other"];
@@ -4123,8 +4123,11 @@ var NAV_LOGOS = {
 // The big events PointsBet plans around, in Melbourne dates. The master list is the monday.com
 // "Upcoming Event Calendar" board; this tab reads the copy kept in the shared store (row v2_sports) and falls
 // back to the snapshot below. It flags what lands in the MI week, clash days, and Gold/Silver events with no
-// event-specific creative in the library, with a draft brief for Shannon (never sent from here).
+// event-specific creative in the library, with a draft brief for Shannon (never sent from here). An event marked
+// "No creative needed" (row v2_brief_status) drops out of the brief list until it's restored.
 const SPORTS_ROW = "v2_sports";
+// Events David has marked "No creative needed". Kept in their own row so the monday sync never overwrites them.
+const BRIEF_ROW = "v2_brief_status";
 const SPORTS_SNAPSHOT_DATE = "2026-11-28";
 const SPORTS_SEED = [{"id":"12742037123","name":"EPL Season 26/27","sport":"Soccer","tier":"Gold","start":"2026-08-22","end":"2027-05-28","kind":"season"},{"id":"12616651521","name":"NBA Season 26/27","sport":"Basketball","tier":"Gold","start":"2026-10-21","end":"2027-06-21","kind":"season"},{"id":"13364649349","name":"Aus Open of Golf","sport":"Golf","tier":"Bronze","start":"2026-12-03","end":"2026-12-06"},{"id":"13663685799","name":"AUS vs NZ - First Test - Perth Stadium","sport":"Cricket","tier":"Silver","start":"2026-12-09","end":"2026-12-13","note":"Days start 1:20pm Melbourne"},{"id":"13663685530","name":"NBA Cup Final","sport":"Basketball","tier":"Bronze","start":"2026-12-12","end":"2026-12-12"},{"id":"13663692354","name":"BBL|16 Season","sport":"Cricket","tier":"Silver","start":"2026-12-12","end":"2027-01-26","kind":"season","note":"Opener reported in Chennai (one source)"},{"id":"13663700127","name":"UFC 335 - Oliveira v Lopes - Las Vegas","sport":"UFC","tier":"Bronze","start":"2026-12-13","end":"2026-12-13"},{"id":"13663685898","name":"AUS vs NZ - Second Test - Adelaide Oval","sport":"Cricket","tier":"Silver","start":"2026-12-17","end":"2026-12-21","note":"Days start 11:30am Melbourne"},{"id":"13663685897","name":"NFL Christmas Games","sport":"NFL","tier":"Silver","start":"2026-12-25","end":"2026-12-26","note":"Fri 25 Dec 12:15pm, then Sat 26 Dec from 5am (Melbourne)","kw":["christmas"]},{"id":"13663669024","name":"Boxing Day Test - AUS v NZ - MCG","sport":"Cricket","tier":"Gold","start":"2026-12-26","end":"2026-12-30","note":"Days start 10:30am","kw":["boxing day"]},{"id":"13663692455","name":"NBA Christmas Day Games","sport":"Basketball","tier":"Silver","start":"2026-12-26","end":"2026-12-26","note":"Five games, 4am to 2:30pm Melbourne","kw":["christmas"]},{"id":"13663685826","name":"AUS vs NZ - New Year's Test - SCG","sport":"Cricket","tier":"Silver","start":"2027-01-04","end":"2027-01-08","note":"Days start 10:30am Melbourne","kw":["new year","pink test"]},{"id":"13663692353","name":"AFC Asian Cup - Saudi Arabia (Socceroos)","sport":"Soccer","tier":"Silver","start":"2027-01-08","end":"2027-02-06","kw":["asian cup","socceroos"]},{"id":"13663727866","name":"Australian Open - Melbourne Park","sport":"Tennis","tier":"Gold","start":"2027-01-11","end":"2027-01-31","note":"Finals Sat 30 and Sun 31 Jan","kw":["australian open","ao "]},{"id":"13663685899","name":"Magic Millions Raceday - Gold Coast","sport":"Horse Racing","tier":"Silver","start":"2027-01-16","end":"2027-01-16","kw":["magic millions"]},{"id":"13663685531","name":"NFL Wild Card Weekend","sport":"NFL","tier":"Silver","start":"2027-01-17","end":"2027-01-19"},{"id":"13663700153","name":"NFL Divisional Round","sport":"NFL","tier":"Silver","start":"2027-01-24","end":"2027-01-25"},{"id":"13663692150","name":"BBL|16 Final (Australia Day)","sport":"Cricket","tier":"Silver","start":"2027-01-26","end":"2027-01-26"},{"id":"13663686006","name":"UFC 336 - Van v Kape - Toronto","sport":"UFC","tier":"Bronze","start":"2027-01-31","end":"2027-01-31"},{"id":"13663685529","name":"NFL Conference Championships","sport":"NFL","tier":"Silver","start":"2027-02-01","end":"2027-02-01","note":"Two games, approx 7am and 10:30am"},{"id":"13663700264","name":"UFC Fight Night Sydney - Salkilld v Saint-Denis","sport":"UFC","tier":"Silver","start":"2027-02-07","end":"2027-02-07","note":"Main card from 12pm Sydney"},{"id":"13663692450","name":"Lightning Stakes Day - Flemington","sport":"Horse Racing","tier":"Silver","start":"2027-02-13","end":"2027-02-13","kw":["lightning"]},{"id":"13663700130","name":"Super Bowl LXI - SoFi Stadium","sport":"NFL","tier":"Gold","start":"2027-02-15","end":"2027-02-15","note":"Kick-off approx 10:30am Melbourne","kw":["super bowl"]},{"id":"13663700131","name":"Blue Diamond Day - Caulfield","sport":"Horse Racing","tier":"Silver","start":"2027-02-20","end":"2027-02-20","kw":["blue diamond"]},{"id":"13663700154","name":"UFC 337 - Orlando","sport":"UFC","tier":"Bronze","start":"2027-02-21","end":"2027-02-21"},{"id":"13663701280","name":"NBA All-Star Game - Phoenix","sport":"Basketball","tier":"Bronze","start":"2027-02-22","end":"2027-02-22"},{"id":"13663680100","name":"NRL Season 2027 (GF TBC)","sport":"NRL","tier":"Gold","start":"2027-02-28","end":"2027-10-03","kind":"season"},{"id":"13663678880","name":"NRL Las Vegas - Season Opener","sport":"NRL","tier":"Gold","start":"2027-02-28","end":"2027-02-28","note":"Sat 27 Feb local in Las Vegas; times TBC","kw":["vegas"]},{"id":"13663679187","name":"Newmarket Day - Flemington","sport":"Horse Racing","tier":"Silver","start":"2027-03-06","end":"2027-03-06","kw":["newmarket"]},{"id":"13663746028","name":"NRL Round 1 - Perth Bears debut v Manly - Perth","sport":"NRL","tier":"Silver","start":"2027-03-07","end":"2027-03-07"},{"id":"13663679186","name":"AUS vs ENG - 150th Anniversary Test - MCG","sport":"Cricket","tier":"Gold","start":"2027-03-11","end":"2027-03-15","note":"Day-night, pink ball, from 2pm","kw":["150th","anniversary test","centenary"]},{"id":"13663701278","name":"Bahrain GP (F1 season opener)","sport":"F1","tier":"Bronze","start":"2027-03-15","end":"2027-03-15"},{"id":"13663678879","name":"AFL Season Opener - Swans v Cats - SCG","sport":"AFL","tier":"Silver","start":"2027-03-17","end":"2027-03-17","note":"7:30pm"},{"id":"13663678881","name":"AFL Season 2027","sport":"AFL","tier":"Gold","start":"2027-03-17","end":"2027-10-02","kind":"season"},{"id":"13663701297","name":"Golden Slipper Day - Rosehill","sport":"Horse Racing","tier":"Gold","start":"2027-03-20","end":"2027-03-20","note":"Five Group 1s incl. the $5M Slipper","kw":["slipper"]},{"id":"13663746132","name":"Richmond v Carlton - MCG","sport":"AFL","tier":"Silver","start":"2027-03-20","end":"2027-03-20","note":"12:35pm"},{"id":"13663746069","name":"Saudi Arabian GP","sport":"F1","tier":"Bronze","start":"2027-03-22","end":"2027-03-22"},{"id":"13663701279","name":"MLB 2027 Season","sport":"Baseball","tier":"Bronze","start":"2027-03-25","end":"2027-09-27","kind":"season","note":"Season depends on the MLB labour deal"},{"id":"13663678878","name":"Australian Cup Day - Flemington","sport":"Horse Racing","tier":"Silver","start":"2027-03-27","end":"2027-03-27","kw":["australian cup"]},{"id":"13663701277","name":"Australian Grand Prix - Albert Park","sport":"F1","tier":"Silver","start":"2027-04-02","end":"2027-04-04","note":"Race Sun 4 Apr; daylight saving ends that morning","kw":["grand prix","f1"]},{"id":"13663746040","name":"The Championships Day 1 - Randwick","sport":"Horse Racing","tier":"Gold","start":"2027-04-03","end":"2027-04-03","note":"Doncaster Mile, TJ Smith, Australian Derby","kw":["championships","doncaster"]},{"id":"13663679111","name":"AFL Gather Round - South Australia","sport":"AFL","tier":"Silver","start":"2027-04-08","end":"2027-04-11","kw":["gather round"]},{"id":"13663746029","name":"The Masters - Augusta","sport":"Golf","tier":"Bronze","start":"2027-04-09","end":"2027-04-12"},{"id":"13663680513","name":"The Championships Day 2 - Randwick","sport":"Horse Racing","tier":"Silver","start":"2027-04-10","end":"2027-04-10","note":"Queen Elizabeth Stakes, Sydney Cup","kw":["championships","queen elizabeth","sydney cup"]},{"id":"13663746133","name":"Japanese GP","sport":"F1","tier":"Bronze","start":"2027-04-11","end":"2027-04-11"},{"id":"13663701290","name":"Chinese GP","sport":"F1","tier":"Bronze","start":"2027-04-18","end":"2027-04-18"},{"id":"13663746226","name":"NBA Playoffs Begin","sport":"Basketball","tier":"Silver","start":"2027-04-18","end":"2027-04-18","kw":["playoffs"]},{"id":"13663679183","name":"Anzac Day - Storm v Rabbitohs","sport":"NRL","tier":"Silver","start":"2027-04-25","end":"2027-04-25","kw":["anzac"]},{"id":"13663701291","name":"AFL Anzac Day Match (TBC)","sport":"AFL","tier":"Silver","start":"2027-04-25","end":"2027-04-25","note":"Fixture not released","kw":["anzac"]},{"id":"13663701790","name":"Miami GP","sport":"F1","tier":"Bronze","start":"2027-05-03","end":"2027-05-03"},{"id":"13663701292","name":"NRL Magic Round - Suncorp","sport":"NRL","tier":"Silver","start":"2027-05-13","end":"2027-05-16","kw":["magic round"]},{"id":"13663746178","name":"Doomben 10,000 Day","sport":"Horse Racing","tier":"Bronze","start":"2027-05-15","end":"2027-05-15"},{"id":"13663680189","name":"PGA Championship - Frisco","sport":"Golf","tier":"Bronze","start":"2027-05-21","end":"2027-05-24"},{"id":"13663678997","name":"Canadian GP","sport":"F1","tier":"Bronze","start":"2027-05-24","end":"2027-05-24"},{"id":"13663679197","name":"State of Origin I - Suncorp (TBC)","sport":"NRL","tier":"Gold","start":"2027-05-26","end":"2027-05-26","note":"Date from one source; NRL yet to confirm","kw":["origin"]},{"id":"13663701457","name":"Queensland Derby Day - Eagle Farm","sport":"Horse Racing","tier":"Bronze","start":"2027-05-29","end":"2027-05-29"},{"id":"13663678996","name":"NBA Finals (dates TBC)","sport":"Basketball","tier":"Gold","start":"2027-06-04","end":"2027-06-21","note":"Finals dates not set","kw":["nba finals"]},{"id":"13663679184","name":"A-League Men Grand Final (TBC)","sport":"Soccer","tier":"Bronze","start":"2027-06-05","end":"2027-06-06"},{"id":"13663701342","name":"UEFA Champions League Final - Spain","sport":"Soccer","tier":"Silver","start":"2027-06-06","end":"2027-06-06"},{"id":"13663680529","name":"Monaco GP","sport":"F1","tier":"Bronze","start":"2027-06-06","end":"2027-06-06"},{"id":"13663680190","name":"Stradbroke Day - Eagle Farm","sport":"Horse Racing","tier":"Silver","start":"2027-06-12","end":"2027-06-12","kw":["stradbroke"]},{"id":"13663746181","name":"French Open Finals","sport":"Tennis","tier":"Bronze","start":"2027-06-12","end":"2027-06-13"},{"id":"13663701814","name":"King's Birthday - Collingwood v Melbourne (TBC)","sport":"AFL","tier":"Gold","start":"2027-06-14","end":"2027-06-14","note":"Fixture not released; traditional match","kw":["king's birthday","kings birthday","big freeze"]},{"id":"13663680531","name":"State of Origin II - Eden Park, Auckland","sport":"NRL","tier":"Gold","start":"2027-06-16","end":"2027-06-16","kw":["origin"]},{"id":"13663746180","name":"US Open (Golf) - Pebble Beach","sport":"Golf","tier":"Bronze","start":"2027-06-18","end":"2027-06-21"},{"id":"13663746175","name":"Portuguese GP","sport":"F1","tier":"Bronze","start":"2027-06-21","end":"2027-06-21"},{"id":"13663746184","name":"FIFA Women's World Cup - Brazil (Matildas)","sport":"Soccer","tier":"Silver","start":"2027-06-25","end":"2027-07-26","kw":["women's world cup","matildas"]},{"id":"13663701909","name":"Rugby World Cup 2027 - Australia","sport":"Rugby Union","tier":"Gold","start":"2027-10-01","end":"2027-11-13","note":"Home World Cup; brief early for lead time","kw":["rugby world cup"]}];
 const SPORT_COL = { Tennis: '#fdab3d', Soccer: '#00c875', Cricket: '#df2f4a', Olympics: '#007eb5', NFL: '#9d50dd',
@@ -4239,6 +4242,34 @@ function SportsCalendar(props) {
   var stBrief = useState(null), brief = stBrief[0], setBrief = stBrief[1];
   var stTo = useState(''), shannon = stTo[0], setShannon = stTo[1];
   var stCopied = useState(false), copied = stCopied[0], setCopied = stCopied[1];
+  var stSkip = useState({}), skips = stSkip[0], setSkips = stSkip[1];
+  var stHid = useState(false), showHidden = stHid[0], setShowHidden = stHid[1];
+  var stSkipErr = useState(''), skipErr = stSkipErr[0], setSkipErr = stSkipErr[1];
+
+  function loadSkips() {
+    return fetch(SUPA_URL + '/rest/v1/' + SUPA_TABLE + '?id=eq.' + BRIEF_ROW + '&select=data', { headers: SUPA_HDRS })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (rows) { var d = rows && rows[0] && rows[0].data; return (d && d.skip) || {}; });
+  }
+  // Read the latest copy first, so a change made on another computer isn't lost.
+  function setSkip(e, on) {
+    var id = String(e.id || e.name);
+    var mine = Object.assign({}, skips);
+    if (on) mine[id] = { name: e.name, start: e.start || '', at: new Date().toISOString() }; else delete mine[id];
+    setSkips(mine);
+    setSkipErr('');
+    loadSkips().catch(function () { return skips; }).then(function (latest) {
+      var next = Object.assign({}, latest);
+      if (on) next[id] = mine[id]; else delete next[id];
+      setSkips(next);
+      return fetch(SUPA_URL + '/rest/v1/' + SUPA_TABLE, {
+        method: 'POST',
+        headers: Object.assign({}, SUPA_HDRS, { Prefer: 'resolution=merge-duplicates' }),
+        body: JSON.stringify([{ id: BRIEF_ROW, data: { skip: next }, client: 'planner-briefs', updated_at: new Date().toISOString() }])
+      });
+    }).then(function (r) { if (!r || !r.ok) throw new Error('save failed'); })
+      .catch(function () { setSkipErr("Couldn't save that change. Check your connection and try again."); });
+  }
 
   useEffect(function () {
     fetch(SUPA_URL + '/rest/v1/' + SUPA_TABLE + '?id=eq.' + SPORTS_ROW + '&select=data,updated_at', { headers: SUPA_HDRS })
@@ -4250,13 +4281,15 @@ function SportsCalendar(props) {
           setSrc({ kind: 'live', date: (row.updated_at || '').slice(0, 10) });
         }
       }).catch(function () {});
+    loadSkips().then(setSkips).catch(function () {});
     window.storage.get('mi_shannon_email').then(function (v) { if (v && v.value) setShannon(v.value); }).catch(function () {});
   }, []);
 
   var weekEnd = spAdd(wc, 6);
   var rows = events.map(function (e) {
     var cov = spCoverage(e, creatives);
-    return Object.assign({}, e, { status: spStatus(e), cov: cov, flag: spBriefFlag(e, cov) });
+    var flag = spBriefFlag(e, cov), skipped = !!skips[String(e.id || e.name)];
+    return Object.assign({}, e, { status: spStatus(e), cov: cov, flag: skipped ? null : flag, wouldFlag: flag, skipped: skipped });
   });
   var upcoming = rows.filter(function (e) { return e.status !== 'FINISHED'; });
   var inWeekAll = upcoming.filter(function (e) { return e.start && e.start <= weekEnd && (e.end || e.start) >= wc; });
@@ -4272,6 +4305,7 @@ function SportsCalendar(props) {
   });
   var clashes = Object.keys(dayMap).filter(function (d) { return dayMap[d].length > 1; }).sort().slice(0, 6);
   var briefs = upcoming.filter(function (e) { return e.flag; }).sort(function (a, b) { return a.start < b.start ? -1 : 1; });
+  var hiddenBriefs = upcoming.filter(function (e) { return e.skipped; }).sort(function (a, b) { return a.start < b.start ? -1 : 1; });
 
   var horizon = range === 'all' || range === 'past' ? null : spAdd(TODAY, +range);
   var shown = rows.filter(function (e) {
@@ -4306,12 +4340,21 @@ function SportsCalendar(props) {
   function creativeCell(e) {
     var txt, bg, fg;
     if (e.cov.specific.length) { txt = e.kind === 'season' ? 'Evergreen running' : 'Creative in library'; bg = '#dff6ea'; fg = '#037f4c'; }
+    else if (e.skipped) { txt = 'Not needed'; bg = '#f6f7fb'; fg = '#676879'; }
     else if (e.flag === 'need') { txt = 'Brief needed'; bg = '#fde8eb'; fg = '#d83a52'; }
     else if (e.flag === 'maybe') { txt = 'Brief?'; bg = '#fff1d6'; fg = '#9d5d00'; }
     else if (e.cov.evergreen.length) { txt = 'Evergreen only'; bg = '#e6f2ff'; fg = '#0060b9'; }
     else { txt = 'No creative'; bg = '#f6f7fb'; fg = '#676879'; }
     var title = e.cov.specific.concat(e.cov.evergreen).slice(0, 4).map(function (c) { return c.keyNumber + ' ' + c.title; }).join('\n');
     return h('td', { style: cell, title: title || 'Nothing in the library matches this event' }, chip(txt, bg, fg));
+  }
+  function hideBtn(e, size) {
+    return h('button', { onClick: function () { setSkip(e, true); }, title: 'No creative needed: hide this from Creative to brief', 'aria-label': 'No creative needed for ' + e.name,
+      style: { width: size, height: size, padding: 0, flex: '0 0 ' + size + 'px', border: '1px solid #c3c6d4', background: '#fff', color: '#676879', borderRadius: 4, fontSize: 16, lineHeight: 1, cursor: 'pointer' } }, '\u00d7');
+  }
+  function restoreBtn(e) {
+    return h('button', { onClick: function () { setSkip(e, false); }, title: 'Put this back in Creative to brief',
+      style: { height: 26, padding: '0 10px', border: '1px solid #c3c6d4', background: '#fff', color: '#323338', borderRadius: 4, fontSize: 13, cursor: 'pointer' } }, 'Restore');
   }
   function row(e, gc) {
     var nets = SPORT_NETS[e.sport] || [];
@@ -4328,7 +4371,10 @@ function SportsCalendar(props) {
       h('td', { style: Object.assign({}, cell, { whiteSpace: 'normal', color: nets.length ? '#323338' : '#676879' }) }, nets.length ? nets.join(', ') : 'Social / digital'),
       creativeCell(e),
       h('td', { style: Object.assign({}, cell, { borderRight: 0, textAlign: 'center' }) },
-        e.flag ? h('button', { onClick: function () { setCopied(false); setBrief({ e: e, text: spBriefText(e, e.cov) }); }, style: { height: 30, padding: '0 12px', background: e.flag === 'need' ? '#0073ea' : '#fff', color: e.flag === 'need' ? '#fff' : '#0073ea', border: '1px solid #0073ea', borderRadius: 4, fontSize: 13, cursor: 'pointer' } }, 'Brief Shannon') : null));
+        e.flag ? h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 } },
+          h('button', { onClick: function () { setCopied(false); setBrief({ e: e, text: spBriefText(e, e.cov) }); }, style: { height: 30, padding: '0 10px', background: e.flag === 'need' ? '#0073ea' : '#fff', color: e.flag === 'need' ? '#fff' : '#0073ea', border: '1px solid #0073ea', borderRadius: 4, fontSize: 13, cursor: 'pointer' } }, 'Brief'),
+          hideBtn(e, 30))
+          : e.skipped ? restoreBtn(e) : null));
   }
 
   var weekPanel = h('div', { style: { background: '#fff', border: '1px solid #d0d4e4', borderRadius: 8, padding: '16px 20px', marginBottom: 20, display: 'flex', gap: 32, flexWrap: 'wrap' } },
@@ -4355,8 +4401,17 @@ function SportsCalendar(props) {
         return h('div', { key: 'b' + (e.id || e.name), style: { display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, flexWrap: 'wrap' } },
           chip(e.flag === 'need' ? 'Gold' : 'Silver', e.flag === 'need' ? '#fde8eb' : '#fff1d6', e.flag === 'need' ? '#d83a52' : '#9d5d00'),
           h('span', null, spShort(e) + ', ' + spDay(e.start)),
-          h('button', { onClick: function () { setCopied(false); setBrief({ e: e, text: spBriefText(e, e.cov) }); }, style: { marginLeft: 'auto', height: 26, padding: '0 10px', border: '1px solid #0073ea', color: '#0073ea', background: '#fff', borderRadius: 4, fontSize: 13, cursor: 'pointer' } }, 'Brief'));
-      })) : h('div', { style: { fontSize: 14, color: '#676879' } }, 'Every Gold and Silver event in range has creative.')));
+          h('button', { onClick: function () { setCopied(false); setBrief({ e: e, text: spBriefText(e, e.cov) }); }, style: { marginLeft: 'auto', height: 26, padding: '0 10px', border: '1px solid #0073ea', color: '#0073ea', background: '#fff', borderRadius: 4, fontSize: 13, cursor: 'pointer' } }, 'Brief'),
+          hideBtn(e, 26));
+      })) : h('div', { style: { fontSize: 14, color: '#676879' } }, hiddenBriefs.length ? 'Nothing left to brief.' : 'Every Gold and Silver event in range has creative.'),
+      skipErr ? h('div', { style: { fontSize: 13, color: '#d83a52', marginTop: 8 } }, skipErr) : null,
+      hiddenBriefs.length ? h('button', { onClick: function () { setShowHidden(!showHidden); }, style: { marginTop: 10, padding: 0, border: 0, background: 'none', color: '#0073ea', fontSize: 13, cursor: 'pointer' } },
+        (showHidden ? 'Hide' : 'Show') + ' ' + hiddenBriefs.length + ' marked no creative needed') : null,
+      showHidden && hiddenBriefs.length ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 } }, hiddenBriefs.map(function (e) {
+        return h('div', { key: 'h' + (e.id || e.name), style: { display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, color: '#676879', flexWrap: 'wrap' } },
+          h('span', null, spShort(e) + (e.start ? ', ' + spDay(e.start) : '')),
+          h('span', { style: { marginLeft: 'auto' } }, restoreBtn(e)));
+      })) : null));
 
   var toolbar = h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 14 } },
     h('input', { value: q, onChange: function (ev) { setQ(ev.target.value); }, placeholder: 'Search events', style: { width: 220, height: 32, padding: '0 10px', fontSize: 14, boxSizing: 'border-box' } }),
