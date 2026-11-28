@@ -172,7 +172,7 @@ function snapToSunday(iso) {
 }
 const SV = "5";
 const BUILD = "28 Nov 2026";
-const BUILD_TIME = "5:55pm AEDT";
+const BUILD_TIME = "6:20pm AEDT";
 const fmt = s => s ? s.split('-').reverse().join('/') : '—';
 const fmtShort = s => s ? s.split('-').reverse().join('/').slice(0, 5) : '';
 const CATS = ["AFL", "NRL", "NFL", "NBA", "MLB", "Racing", "Foxcatcher/StatMate", "World Cup", "Other"];
@@ -2743,8 +2743,11 @@ function lfPanelsSorted(camp) {
     return stOrder(a.state) - stOrder(b.state) || (firstWk(a) < firstWk(b) ? -1 : firstWk(a) > firstWk(b) ? 1 : 0) || (a.id < b.id ? -1 : 1);
   });
 }
-// Creative for a week and state: a state entry overrides the all-states entry.
-function lfConcept(camp, wk, state) {
+// Creative for a week and panel: a panel entry (camp.pplan) overrides the state entry, which overrides all states.
+// Only the creative is planned. The file is always that creative in the panel's own pixel size.
+function lfConcept(camp, wk, state, pid) {
+  var pp = pid && camp.pplan && camp.pplan[pid];
+  if (pp && pp[wk]) return String(pp[wk]).trim();
   var w = (camp.plan || {})[wk] || {};
   return String(w[state] || w.ALL || '').trim();
 }
@@ -2760,7 +2763,7 @@ function lfArtwork(camp) {
   var by = {}, unassigned = { bookings: 0, weeks: {} };
   camp.panels.forEach(function (p) {
     Object.keys(p.weeks).forEach(function (wk) {
-      var c = lfConcept(camp, wk, p.state);
+      var c = lfConcept(camp, wk, p.state, p.id);
       if (!c) { unassigned.bookings++; unassigned.weeks[wk] = 1; return; }
       var k = c + '|' + p.px;
       var a = by[k] || (by[k] = { concept: c, px: p.px, w: p.w, h: p.h, panels: {}, states: {}, weeks: {} });
@@ -2796,7 +2799,7 @@ function lfMIRows(camp) {
   lfPanelsSorted(camp).forEach(function (p) {
     var wks = Object.keys(p.weeks).sort(), run = null;
     wks.forEach(function (wk) {
-      var c = lfConcept(camp, wk, p.state), bt = p.weeks[wk] === 'b' ? 'Bonus' : 'Standard';
+      var c = lfConcept(camp, wk, p.state, p.id), bt = p.weeks[wk] === 'b' ? 'Bonus' : 'Standard';
       if (run && run.concept === c && run.booking === bt && lfAddDays(run.lastWk, 7) === wk) { run.lastWk = wk; return; }
       run = { panel: p, concept: c, booking: bt, firstWk: wk, lastWk: wk };
       out.push(run);
@@ -2831,9 +2834,16 @@ function lfStatesOf(camp) {
 var LF_TINTS = [['#fde2e7', '#9f1239'], ['#dbeafe', '#1e3a8a'], ['#d1fae5', '#065f46'], ['#fef3c7', '#92400e'], ['#ede9fe', '#5b21b6'], ['#cffafe', '#155e75'], ['#fce7f3', '#9d174d'], ['#e5e7eb', '#1f2937']];
 function lfConceptList(camp) {
   var seen = {}, out = [];
+  function add(v) { var c = String(v || '').trim(); if (c && !seen[c]) { seen[c] = 1; out.push(c); } }
+  (camp.concepts || []).forEach(add);
   camp.weeks.forEach(function (wk) {
     var w = (camp.plan || {})[wk] || {};
-    ['ALL'].concat(LF_STATES).forEach(function (k) { var c = String(w[k] || '').trim(); if (c && !seen[c]) { seen[c] = 1; out.push(c); } });
+    ['ALL'].concat(LF_STATES).forEach(function (k) { add(w[k]); });
+    Object.keys(w).forEach(function (k) { add(w[k]); });
+  });
+  Object.keys(camp.pplan || {}).sort().forEach(function (pid) {
+    var m = camp.pplan[pid] || {};
+    Object.keys(m).sort().forEach(function (wk) { add(m[wk]); });
   });
   return out;
 }
@@ -2898,7 +2908,7 @@ function lfExport(camp, XLSX, zap) {
         sr.push([C(st), C(p.id, { b: true }), C([p.addr, p.suburb].filter(Boolean).join(', ')), C(p.px), C(p.dur == null ? '' : p.dur, { align: 'center' })].concat(camp.weeks.map(function (w) {
           var m = p.weeks[w];
           if (!m) return C('');
-          var c = lfConcept(camp, w, p.state), ix = concepts.indexOf(c);
+          var c = lfConcept(camp, w, p.state, p.id), ix = concepts.indexOf(c);
           var t = ix >= 0 ? LF_TINTS[ix % LF_TINTS.length] : ['#FFFFFF', '#C00000'];
           return C((c || 'TBC') + (m === 'b' ? ' (B)' : ''), { fill: t[0].slice(1).toUpperCase(), color: t[1].slice(1).toUpperCase(), b: true, align: 'center' });
         })));
@@ -2925,6 +2935,19 @@ function LargeFormat(props) {
   var stSel = React.useState(camps[0] ? camps[0].id : null), sel = stSel[0], setSel = stSel[1];
   var stView = React.useState('plan'), view = stView[0], setView = stView[1];
   var fileRef = React.useRef(null), modeRef = React.useRef('new');
+  // Drag and drop: drag is the chip being dragged, arm the chip picked by click (then click cells to place it).
+  // { c: creative name } or { c: '' } for Clear.
+  var stDrag = React.useState(null), drag = stDrag[0], setDrag = stDrag[1];
+  var dragRef = React.useRef(null); // set at once on dragstart; the state copy only drives the highlight
+  var stArm = React.useState(null), arm = stArm[0], setArm = stArm[1];
+  var stOver = React.useState(''), over = stOver[0], setOver = stOver[1];
+  var stNewC = React.useState(''), newC = stNewC[0], setNewC = stNewC[1];
+  React.useEffect(function () {
+    if (!arm) return undefined;
+    function onKey(e) { if (e.key === 'Escape') { setArm(null); setOver(''); } }
+    window.addEventListener('keydown', onKey);
+    return function () { window.removeEventListener('keydown', onKey); };
+  }, [arm]);
   var camp = camps.find(function (c) { return c.id === sel; }) || camps[0] || null;
   var card = { background: '#fff', borderRadius: 12, padding: '14px 16px', marginBottom: 14, boxShadow: '0 1px 4px rgba(17,24,39,.07)' };
   var lab = { fontSize: 11, fontWeight: 800, color: '#6b7280', textTransform: 'uppercase', letterSpacing: '.05em' };
@@ -3019,6 +3042,8 @@ function LargeFormat(props) {
   // flags
   var flags = [];
   if (!camp.qmsId) flags.push('No QMS campaign number yet, so file names use CAMPAIGNNO. It’s in the welcome email subject (e.g. #38271), or re-import the production specs export.');
+  var noPx = camp.panels.filter(function (p) { return !p.px; });
+  if (noPx.length) flags.push(noPx.length + (noPx.length === 1 ? ' panel has' : ' panels have') + ' no pixel size, so artwork can’t be matched to ' + (noPx.length === 1 ? 'it' : 'them') + ': ' + noPx.slice(0, 8).map(function (p) { return p.id; }).join(', ') + (noPx.length > 8 ? '…' : '') + '. Re-import the production specs export.');
   if (art.unassigned.bookings) flags.push(art.unassigned.bookings + ' panel bookings have no creative (' + Object.keys(art.unassigned.weeks).sort().map(function (w) { return 'wc ' + lfFmt(w); }).join(', ') + ').');
   var restricted = camp.panels.filter(function (p) { return p.restrict; });
   if (restricted.length) flags.push('Content restrictions: ' + restricted.map(function (p) { return p.id + ' (' + p.restrict + ')'; }).join('; '));
@@ -3058,25 +3083,111 @@ function LargeFormat(props) {
       c.plan = plan; return c;
     });
   }
+  function setWeeks(key, v) {
+    update(camp.id, function (c) {
+      var plan = Object.assign({}, c.plan || {});
+      c.weeks.forEach(function (wk) { var w = Object.assign({}, plan[wk] || {}); if (v) w[key] = v; else delete w[key]; plan[wk] = w; });
+      c.plan = plan; return c;
+    });
+  }
+  function setPanel(pid, wks, v) {
+    update(camp.id, function (c) {
+      var pp = Object.assign({}, c.pplan || {}), m = Object.assign({}, pp[pid] || {});
+      wks.forEach(function (wk) { if (v) m[wk] = v; else delete m[wk]; });
+      if (Object.keys(m).length) pp[pid] = m; else delete pp[pid];
+      c.pplan = pp; return c;
+    });
+  }
+  function addConcept(v) {
+    v = String(v || '').trim();
+    if (!v) return;
+    update(camp.id, function (c) { var l = (c.concepts || []).slice(); if (l.indexOf(v) < 0) l.push(v); c.concepts = l; return c; });
+    setNewC('');
+  }
+  function removeConcept(v) {
+    update(camp.id, function (c) { c.concepts = (c.concepts || []).filter(function (x) { return x !== v; }); return c; });
+    if (arm && arm.c === v) setArm(null);
+  }
+  function note(v, where) { zap(v ? '✓ ' + v + ' → ' + where : '✓ Cleared ' + where); }
+  var used = {};
+  camp.weeks.forEach(function (wk) { var w = (camp.plan || {})[wk] || {}; Object.keys(w).forEach(function (k) { if (w[k]) used[String(w[k]).trim()] = 1; }); });
+  Object.keys(camp.pplan || {}).forEach(function (pid) { var m = camp.pplan[pid] || {}; Object.keys(m).forEach(function (wk) { if (m[wk]) used[String(m[wk]).trim()] = 1; }); });
+  var placing = drag || arm;
+  // Props for a cell that takes a dropped (or clicked-in) creative.
+  function dz(key, apply, base) {
+    var hot = !!placing && over === key;
+    return {
+      'data-dz': key,
+      onDragOver: function (e) { if (!dragRef.current) return; e.preventDefault(); try { e.dataTransfer.dropEffect = 'copy'; } catch (x) {} if (over !== key) setOver(key); },
+      onDragLeave: function (e) { if (over === key && !(e.relatedTarget && e.currentTarget.contains(e.relatedTarget))) setOver(''); },
+      onDrop: function (e) { var d = dragRef.current; if (!d) return; e.preventDefault(); dragRef.current = null; setDrag(null); setOver(''); apply(d.c); },
+      onClick: arm ? function (e) { var tg = e.target && e.target.tagName; if (tg === 'BUTTON' || tg === 'A') return; apply(arm.c); } : undefined,
+      onMouseEnter: arm ? function () { setOver(key); } : undefined,
+      onMouseLeave: arm ? function () { setOver(function (o) { return o === key ? '' : o; }); } : undefined,
+      style: placing ? Object.assign({}, base, { outline: hot ? '2px solid #0073ea' : '1px dashed #9fc2f2', outlineOffset: -2, background: hot ? '#e6f1fd' : base.background, cursor: arm ? 'copy' : base.cursor }) : base
+    };
+  }
+  function chip(c, i) {
+    var t = c ? LF_TINTS[i % LF_TINTS.length] : ['#ffffff', '#4b5563'], picked = !!arm && arm.c === c;
+    var removable = c && !used[c] && (camp.concepts || []).indexOf(c) >= 0;
+    return h('span', {
+      key: c || '__clear', draggable: true, role: 'button', 'aria-pressed': picked, 'data-chip': c || 'Clear',
+      title: c ? 'Drag onto a week, a state or a panel. Or click it, then click the cells.' : 'Drag onto a cell to clear it. Or click it, then click the cells.',
+      onDragStart: function (e) {
+        try { e.dataTransfer.effectAllowed = 'copy'; e.dataTransfer.setData('application/x-mi-creative', c || ''); } catch (x) {}
+        var d = { c: c };
+        dragRef.current = d;
+        setTimeout(function () { if (dragRef.current === d) setDrag(d); }, 0);
+      },
+      onDragEnd: function () { dragRef.current = null; setDrag(null); setOver(''); },
+      onClick: function () { setArm(picked ? null : { c: c }); setOver(''); },
+      style: { display: 'inline-flex', alignItems: 'center', gap: 6, background: t[0], color: t[1], border: c ? '1px solid transparent' : '1px dashed #9ca3af', fontWeight: 700, borderRadius: 6, padding: '4px 10px', fontSize: 12, cursor: 'grab', userSelect: 'none', boxShadow: picked ? '0 0 0 2px #0073ea' : 'none' }
+    },
+      h('span', { 'aria-hidden': true, style: { opacity: 0.55, letterSpacing: -1 } }, '⋮⋮'),
+      c || 'Clear',
+      removable ? h('button', { onClick: function (e) { e.stopPropagation(); removeConcept(c); }, title: 'Remove ' + c, 'aria-label': 'Remove ' + c, style: { border: 0, background: 'none', color: t[1], cursor: 'pointer', padding: 0, fontSize: 14, lineHeight: 1 } }, '×') : null);
+  }
+  var sizesList = Object.keys(sizes).filter(Boolean);
+  var palette = h('div', { style: Object.assign({}, card, { position: 'sticky', top: 0, zIndex: 5 }) },
+    h('div', { style: { display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap', marginBottom: 8 } },
+      h('span', { style: lab }, 'Creatives'),
+      h('span', { style: { fontSize: 11, color: '#6b7280' } }, view === 'plan'
+        ? 'Drag a creative onto a week, a state, or a column heading for every week.'
+        : 'Drag a creative onto a panel’s week, a panel name (all its weeks), or a state row.')),
+    h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' } },
+      concepts.map(chip),
+      concepts.length ? chip('', 0) : null,
+      h('input', { value: newC, placeholder: 'Add a creative name', 'aria-label': 'Add a creative name', onChange: function (e) { setNewC(e.target.value); }, onKeyDown: function (e) { if (e.key === 'Enter') addConcept(newC); }, style: Object.assign({}, inp, { width: 220 }) }),
+      h('button', { onClick: function () { addConcept(newC); }, style: btn('#fff', '#374151') }, '+ Add')),
+    arm ? h('div', { style: { display: 'flex', alignItems: 'center', gap: 10, fontSize: 12, color: '#0073ea', marginTop: 8 } },
+      (arm.c ? 'Placing ' + arm.c : 'Clearing') + ': click the cells. Press Esc or click the chip again to stop.',
+      h('button', { onClick: function () { setArm(null); setOver(''); }, style: btn('#fff', '#374151') }, 'Done')) : null,
+    h('div', { style: { fontSize: 11, color: '#6b7280', marginTop: 8 } },
+      'Each panel gets the creative in its own spec size, so a wrong size can’t be assigned' + (sizesList.length ? ' (' + sizesList.length + ' sizes in this campaign, e.g. ' + lfFileName(camp, concepts[0] || 'Creative', sizesList[0]) + ')' : '') + '. Hover a week on the Schedule tab to see the file.'));
   var dl = h('datalist', { id: 'lf-concepts-' + camp.id }, concepts.map(function (c) { return h('option', { key: c, value: c }); }));
   var planTable = h('div', { style: card },
     h('div', { style: Object.assign({}, lab, { marginBottom: 4 }) }, 'Creative by week'),
-    h('div', { style: { fontSize: 11, color: '#6b7280', marginBottom: 10 } }, 'Type the creative running each week. A state box overrides all states for that week. Paid + bonus panels live are shown under each state.'),
+    h('div', { style: { fontSize: 11, color: '#6b7280', marginBottom: 10 } }, 'Drag a creative from Creatives, or type it. A state box overrides all states for that week, and a panel set on the Schedule tab overrides both. Paid + bonus panels live are shown under each state.'),
     dl,
     h('div', { style: { overflowX: 'auto' } }, h('table', { style: { borderCollapse: 'collapse', width: '100%' } },
-      h('thead', null, h('tr', null, h('th', { style: th }, 'Week'), h('th', { style: th }, 'All states'), states.map(function (s) { return h('th', { key: s, style: th }, s); }))),
+      h('thead', null, h('tr', null,
+        h('th', { style: th }, 'Week'),
+        h('th', Object.assign({ title: 'Drop a creative here for all states, every week' }, dz('col-ALL', function (v) { setWeeks('ALL', v); note(v, 'all states, every week'); }, th)), 'All states'),
+        states.map(function (s) { return h('th', Object.assign({ key: s, title: 'Drop a creative here for every ' + s + ' week' }, dz('col-' + s, function (v) { setWeeks(s, v); note(v, s + ', every week'); }, th)), s); }))),
       h('tbody', null, camp.weeks.map(function (wk, wi) {
         var w = (camp.plan || {})[wk] || {}, tot = liveCount(wk);
+        var allWk = function (v) { setPlan(wk, 'ALL', v); note(v, 'all states, wc ' + lfFmt(wk)); };
         return h('tr', { key: wk },
-          h('td', { style: Object.assign({}, td, { whiteSpace: 'nowrap' }) }, h('div', { style: { fontWeight: 800 } }, 'wc ' + lfFmt(wk, true)), h('div', { style: { fontSize: 10, color: '#6b7280' } }, (tot.p + tot.b) + ((tot.p + tot.b) === 1 ? ' panel' : ' panels'))),
-          h('td', { style: td }, h('div', { style: { display: 'flex', gap: 4, alignItems: 'center' } },
+          h('td', dz('wk-' + wk, allWk, Object.assign({}, td, { whiteSpace: 'nowrap' })), h('div', { style: { fontWeight: 800 } }, 'wc ' + lfFmt(wk, true)), h('div', { style: { fontSize: 10, color: '#6b7280' } }, (tot.p + tot.b) + ((tot.p + tot.b) === 1 ? ' panel' : ' panels'))),
+          h('td', dz('all-' + wk, allWk, td), h('div', { style: { display: 'flex', gap: 4, alignItems: 'center' } },
             h('input', { list: 'lf-concepts-' + camp.id, value: w.ALL || '', placeholder: 'creative', onChange: function (e) { setPlan(wk, 'ALL', e.target.value); }, style: Object.assign({}, inp, { width: 170 }) }),
             wi === 0 && w.ALL ? h('button', { onClick: function () { fillAll(w.ALL); }, title: 'Use this creative for every week', style: { border: 'none', background: 'none', color: '#2563eb', fontSize: 11, cursor: 'pointer', whiteSpace: 'nowrap' } }, '↓ all weeks') : null)),
           states.map(function (s) {
             var n = liveCount(wk, s);
-            return h('td', { key: s, style: td },
-              n.p + n.b ? h('input', { list: 'lf-concepts-' + camp.id, value: w[s] || '', placeholder: w.ALL || '–', onChange: function (e) { setPlan(wk, s, e.target.value); }, style: Object.assign({}, inp, { width: 120, color: w[s] ? '#111827' : '#6b7280' }) }) : h('span', { style: { color: '#d1d5db' } }, '–'),
-              n.p + n.b ? h('div', { style: { fontSize: 10, color: '#6b7280', marginTop: 2 } }, [n.p ? n.p + ' paid' : '', n.b ? n.b + ' bonus' : ''].filter(Boolean).join(' + ')) : null);
+            if (!(n.p + n.b)) return h('td', { key: s, style: td }, h('span', { style: { color: '#d1d5db' } }, '–'));
+            return h('td', Object.assign({ key: s }, dz(s + '-' + wk, function (v) { setPlan(wk, s, v); note(v, s + ', wc ' + lfFmt(wk)); }, td)),
+              h('input', { list: 'lf-concepts-' + camp.id, value: w[s] || '', placeholder: w.ALL || '–', onChange: function (e) { setPlan(wk, s, e.target.value); }, style: Object.assign({}, inp, { width: 120, color: w[s] ? '#111827' : '#6b7280' }) }),
+              h('div', { style: { fontSize: 10, color: '#6b7280', marginTop: 2 } }, [n.p ? n.p + ' paid' : '', n.b ? n.b + ' bonus' : ''].filter(Boolean).join(' + ')));
           }));
       })))));
 
@@ -3099,36 +3210,53 @@ function LargeFormat(props) {
       })))) : h('div', { style: { fontSize: 12, color: '#6b7280' } }, 'Add a creative to a week above and the files you need appear here, one per creative per pixel size.'));
 
   // schedule grid
+  var pplan = camp.pplan || {};
   var stBlocks = states.map(function (st) {
     var ps = lfPanelsSorted(camp).filter(function (p) { return p.state === st; });
+    var stBase = Object.assign({}, td, { background: '#f9fafb', fontWeight: 800 });
     return [h('tr', { key: st + '-h' },
-      h('td', { colSpan: 5, style: Object.assign({}, td, { background: '#f9fafb', fontWeight: 800 }) }, st + ' · ' + ps.length + (ps.length === 1 ? ' panel' : ' panels')),
-      camp.weeks.map(function (wk) { var n = liveCount(wk, st); return h('td', { key: wk, style: Object.assign({}, td, { background: '#f9fafb', textAlign: 'center', fontSize: 11, color: '#6b7280' }) }, n.p + n.b || ''); }))]
+      h('td', Object.assign({ colSpan: 5, title: 'Drop a creative here for every ' + st + ' week' }, dz('sst-' + st, function (v) { setWeeks(st, v); note(v, st + ', every week'); }, stBase)), st + ' · ' + ps.length + (ps.length === 1 ? ' panel' : ' panels')),
+      camp.weeks.map(function (wk) {
+        var n = liveCount(wk, st), base = Object.assign({}, td, { background: '#f9fafb', textAlign: 'center', fontSize: 11, color: '#6b7280' });
+        if (!(n.p + n.b)) return h('td', { key: wk, style: base }, '');
+        return h('td', Object.assign({ key: wk, title: 'Drop a creative here for ' + st + ', wc ' + lfFmt(wk) }, dz('sw-' + st + '-' + wk, function (v) { setPlan(wk, st, v); note(v, st + ', wc ' + lfFmt(wk)); }, base)), n.p + n.b);
+      }))]
       .concat(ps.map(function (p) {
+        var live = Object.keys(p.weeks).sort();
+        var onPanel = function (wks, where) {
+          return function (v) {
+            setPanel(p.id, wks, v);
+            zap(v ? '✓ ' + v + ' → ' + p.id + ' ' + where + (p.px ? ' (' + p.px + ')' : '') : '✓ ' + p.id + ' ' + where + ' follows the week plan again');
+          };
+        };
         return h('tr', { key: p.id },
-          h('td', { style: Object.assign({}, td, { fontWeight: 700, whiteSpace: 'nowrap' }) }, p.link ? h('a', { href: p.link, target: '_blank', rel: 'noreferrer', style: { color: '#111827' } }, p.id) : p.id),
+          h('td', Object.assign({ title: 'Drop a creative here for all of ' + p.id + '’s weeks' + (p.px ? ' (' + p.px + ')' : '') }, dz('p-' + p.id, onPanel(live, 'every week'), Object.assign({}, td, { fontWeight: 700, whiteSpace: 'nowrap' }))), p.link ? h('a', { href: p.link, target: '_blank', rel: 'noreferrer', style: { color: '#111827' } }, p.id) : p.id),
           h('td', { style: Object.assign({}, td, { maxWidth: 260 }) }, h('div', { style: { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } }, [p.addr, p.suburb].filter(Boolean).join(', '))),
-          h('td', { style: Object.assign({}, td, { whiteSpace: 'nowrap' }) }, p.px),
+          h('td', { style: Object.assign({}, td, { whiteSpace: 'nowrap', color: p.px ? undefined : '#b91c1c', fontWeight: p.px ? undefined : 700 }) }, p.px || 'no size'),
           h('td', { style: Object.assign({}, td, { textAlign: 'center' }) }, p.dur == null ? '' : p.dur + 's'),
           h('td', { style: Object.assign({}, td, { fontSize: 11, color: '#6b7280', whiteSpace: 'nowrap' }) }, p.illum && !/^all day$/i.test(p.illum) ? p.illum.replace(/\s+One Advertiser Only\.?/i, ' (one advertiser)') : ''),
           camp.weeks.map(function (wk) {
             var m = p.weeks[wk];
             if (!m) return h('td', { key: wk, style: Object.assign({}, td, { textAlign: 'center', color: '#e5e7eb' }) }, p.na.indexOf(wk) >= 0 ? 'n/a' : '');
-            var c = lfConcept(camp, wk, p.state), ix = concepts.indexOf(c), t = ix >= 0 ? LF_TINTS[ix % LF_TINTS.length] : ['#fff', '#b91c1c'];
-            return h('td', { key: wk, title: (c || 'No creative yet') + (m === 'b' ? ' (bonus)' : ''), style: Object.assign({}, td, { textAlign: 'center', background: t[0], color: t[1], fontWeight: 800, fontSize: 11, border: ix < 0 ? '1px dashed #fca5a5' : undefined }) }, m === 'b' ? 'B' : 'P');
+            var c = lfConcept(camp, wk, p.state, p.id), own = !!(pplan[p.id] && pplan[p.id][wk]);
+            var ix = concepts.indexOf(c), t = ix >= 0 ? LF_TINTS[ix % LF_TINTS.length] : ['#fff', '#b91c1c'];
+            var base = Object.assign({}, td, { textAlign: 'center', background: t[0], color: t[1], fontWeight: 800, fontSize: 11, border: ix < 0 ? '1px dashed #fca5a5' : undefined, boxShadow: own ? 'inset 0 0 0 2px ' + t[1] : undefined });
+            var tip = (c ? c + ' · ' + lfFileName(camp, c, p.px) : 'No creative yet') + (m === 'b' ? ' (bonus)' : '') + (own ? ' · set on this panel' : '');
+            return h('td', Object.assign({ key: wk, title: tip }, dz('c-' + p.id + '-' + wk, onPanel([wk], 'wc ' + lfFmt(wk)), base)), m === 'b' ? 'B' : 'P');
           }));
       }));
   });
   var legend = h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10, fontSize: 11, color: '#6b7280' } },
-    'P = paid, B = bonus.',
+    'P = paid, B = bonus. Hover a week to see the file in that panel’s size.',
     concepts.map(function (c, i) { var t = LF_TINTS[i % LF_TINTS.length]; return h('span', { key: c, style: { background: t[0], color: t[1], fontWeight: 700, borderRadius: 6, padding: '2px 8px' } }, c); }),
-    h('span', { style: { border: '1px dashed #fca5a5', color: '#b91c1c', borderRadius: 6, padding: '1px 7px', fontWeight: 700 } }, 'no creative yet'));
+    h('span', { style: { border: '1px dashed #fca5a5', color: '#b91c1c', borderRadius: 6, padding: '1px 7px', fontWeight: 700 } }, 'no creative yet'),
+    h('span', { style: { boxShadow: 'inset 0 0 0 2px #374151', color: '#374151', borderRadius: 6, padding: '2px 8px', fontWeight: 700 } }, 'set on this panel'));
   var grid = h('div', { style: card }, legend, h('div', { style: { overflowX: 'auto' } }, h('table', { style: { borderCollapse: 'collapse', width: '100%' } },
     h('thead', null, h('tr', null, ['Panel', 'Location', 'Size (px)', 'Slot', 'Hours'].map(function (t) { return h('th', { key: t, style: th }, t); }),
-      camp.weeks.map(function (wk) { return h('th', { key: wk, style: Object.assign({}, th, { textAlign: 'center' }) }, 'wc ' + lfFmt(wk)); }))),
+      camp.weeks.map(function (wk) { return h('th', Object.assign({ key: wk, title: 'Drop a creative here for all states, wc ' + lfFmt(wk) }, dz('swk-' + wk, function (v) { setPlan(wk, 'ALL', v); note(v, 'all states, wc ' + lfFmt(wk)); }, Object.assign({}, th, { textAlign: 'center' }))), 'wc ' + lfFmt(wk)); }))),
     h('tbody', null, stBlocks))));
 
-  return h('div', null, header, pills, summary, flagBox, tabs, view === 'plan' ? h('div', null, planTable, artTable) : grid);
+  return h('div', null, header, pills, summary, flagBox, tabs, palette, view === 'plan' ? h('div', null, planTable, artTable) : grid);
 }
 
 // ---- 7-Eleven (QMS The Convenience Network, programmatic) ----
