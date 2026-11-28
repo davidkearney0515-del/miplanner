@@ -172,7 +172,7 @@ function snapToSunday(iso) {
 }
 const SV = "5";
 const BUILD = "28 Nov 2026";
-const BUILD_TIME = "5:05pm AEDT";
+const BUILD_TIME = "5:40pm AEDT";
 const fmt = s => s ? s.split('-').reverse().join('/') : '—';
 const fmtShort = s => s ? s.split('-').reverse().join('/').slice(0, 5) : '';
 const CATS = ["AFL", "NRL", "NFL", "NBA", "MLB", "Racing", "Foxcatcher/StatMate", "World Cup", "Other"];
@@ -4304,7 +4304,11 @@ function SportsCalendar(props) {
     while (d <= last && guard++ < 60) { if (spDays(TODAY, d) <= 90) (dayMap[d] = dayMap[d] || []).push(e); d = spAdd(d, 1); }
   });
   var clashes = Object.keys(dayMap).filter(function (d) { return dayMap[d].length > 1; }).sort().slice(0, 6);
-  var briefs = upcoming.filter(function (e) { return e.flag; }).sort(function (a, b) { return a.start < b.start ? -1 : 1; });
+  // Creative to brief: the nearest Gold and Silver one-off events with no event creative, in date order. Flagged
+  // events (Gold within 6 weeks, Silver within 4) come up first by date; when one is hidden, the next one along fills in.
+  var briefs = upcoming.filter(function (e) {
+    return !e.skipped && e.start && e.kind !== 'season' && e.status === 'TO COME' && (e.tier === 'Gold' || e.tier === 'Silver') && !e.cov.specific.length;
+  }).sort(function (a, b) { return a.start < b.start ? -1 : a.start > b.start ? 1 : (a.tier === 'Gold' ? -1 : 1); });
   var hiddenBriefs = upcoming.filter(function (e) { return e.skipped; }).sort(function (a, b) { return a.start < b.start ? -1 : 1; });
 
   var horizon = range === 'all' || range === 'past' ? null : spAdd(TODAY, +range);
@@ -4399,11 +4403,12 @@ function SportsCalendar(props) {
       h('div', { style: { fontSize: 16, fontWeight: 600, margin: '16px 0 8px' } }, 'Creative to brief'),
       briefs.length ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 6 } }, briefs.slice(0, 6).map(function (e) {
         return h('div', { key: 'b' + (e.id || e.name), style: { display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, flexWrap: 'wrap' } },
-          chip(e.flag === 'need' ? 'Gold' : 'Silver', e.flag === 'need' ? '#fde8eb' : '#fff1d6', e.flag === 'need' ? '#d83a52' : '#9d5d00'),
+          chip(e.tier, e.tier === 'Gold' ? '#fde8eb' : '#fff1d6', e.tier === 'Gold' ? '#d83a52' : '#9d5d00'),
           h('span', null, spShort(e) + ', ' + spDay(e.start)),
+          e.flag ? null : h('span', { style: { fontSize: 13, color: '#676879' } }, spCountdown(e)),
           h('button', { onClick: function () { setCopied(false); setBrief({ e: e, text: spBriefText(e, e.cov) }); }, style: { marginLeft: 'auto', height: 26, padding: '0 10px', border: '1px solid #0073ea', color: '#0073ea', background: '#fff', borderRadius: 4, fontSize: 13, cursor: 'pointer' } }, 'Brief'),
           hideBtn(e, 26));
-      })) : h('div', { style: { fontSize: 14, color: '#676879' } }, hiddenBriefs.length ? 'Nothing left to brief.' : 'Every Gold and Silver event in range has creative.'),
+      })) : h('div', { style: { fontSize: 14, color: '#676879' } }, hiddenBriefs.length ? 'Nothing left to brief.' : 'Every Gold and Silver event coming up has creative.'),
       skipErr ? h('div', { style: { fontSize: 13, color: '#d83a52', marginTop: 8 } }, skipErr) : null,
       hiddenBriefs.length ? h('button', { onClick: function () { setShowHidden(!showHidden); }, style: { marginTop: 10, padding: 0, border: 0, background: 'none', color: '#0073ea', fontSize: 13, cursor: 'pointer' } },
         (showHidden ? 'Hide' : 'Show') + ' ' + hiddenBriefs.length + ' marked no creative needed') : null,
