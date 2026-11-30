@@ -1,65 +1,163 @@
-// ---- Board theme (monday-style) ----
-// The planner was written with tailwind colours on a light page. This layer keeps that light page and moves it
-// onto a monday-style board look: white surfaces on a soft grey page, #323338 text, one blue for actions and
-// selection, the board's status colours, Figtree type. Colours are swapped from an explicit list, so anything
-// already in the board palette (status pills, sport colours) passes through untouched.
+// ---- Ops theme (PointsBet broadcast operations) ----
+// The planner was written with tailwind colours. This layer rewrites them at render time into a flat, dense
+// operations look: white canvas, black text (hierarchy from size and weight, never grey copy), PointsBet red for
+// primary actions, warm grey only for borders and section backgrounds, 2-4px corners, no card shadows, Calibri.
+// Colours are swapped per property (text, background, border) from explicit lists, so data colours that are not
+// listed (sport and tier colours, creative tints) pass through untouched.
 (function () {
-  var FONT = "Figtree, Roboto, 'Helvetica Neue', Arial, sans-serif";
-  var MAP = {
-    // text and neutrals
-    '#111827': '#323338', '#1f2937': '#323338', '#111': '#323338', '#374151': '#323338', '#0a0a0a': '#323338',
-    '#4b5563': '#676879', '#6b7280': '#676879', '#9ca3af': '#676879',
-    '#f9fafb': '#f6f7fb', '#f3f4f6': '#f6f7fb', '#f8fafc': '#f6f7fb', '#f1f5f9': '#f6f7fb', '#fafafa': '#f6f7fb',
-    '#f4f4f5': '#f6f7fb', '#eef0f6': '#f6f7fb', '#f4f5f7': '#f6f7fb',
-    '#e5e7eb': '#e6e9ef', '#e2e8f0': '#e6e9ef', '#d1d5db': '#d0d4e4', '#cbd5e1': '#d0d4e4',
-    // blues: one action blue, soft selection blues
-    '#1d4ed8': '#0073ea', '#2563eb': '#0073ea', '#0369a1': '#0060b9', '#1e40af': '#0060b9', '#1e3a8a': '#0060b9',
-    '#1e3a5f': '#0060b9', '#155e75': '#0086c0', '#0891b2': '#66ccff',
-    '#eff6ff': '#e6f2ff', '#f0f9ff': '#e6f2ff', '#e0f2fe': '#e6f2ff',
-    '#dbeafe': '#cce5ff', '#bfdbfe': '#cce5ff', '#bae6fd': '#cce5ff', '#93c5fd': '#a9cdf7', '#b9c6da': '#cce5ff',
-    // greens
-    '#059669': '#00854d', '#16a34a': '#00854d', '#0c7c59': '#00854d', '#1d6f42': '#00854d', '#7ed321': '#00c875',
-    '#166534': '#037f4c', '#065f46': '#037f4c', '#0f5132': '#037f4c',
-    '#dcfce7': '#dff6ea', '#d1fae5': '#dff6ea', '#f0fdf4': '#eefbf4', '#bfe3d5': '#c7ecd8', '#86efac': '#9ce0be',
-    // ambers
-    '#fffbeb': '#fff6e6', '#fef3c7': '#fff1d6', '#fef9c3': '#fff1d6', '#fde68a': '#ffd59a', '#efe1b3': '#ffe3b3',
-    '#fbbf24': '#fdab3d', '#f59e0b': '#fdab3d', '#d97706': '#fdab3d', '#b58a00': '#c98a1b',
-    '#92400e': '#9d5d00', '#854d0e': '#9d5d00', '#78350f': '#9d5d00', '#b45309': '#9d5d00', '#7c2d12': '#9d5d00',
-    // reds
-    '#fee2e2': '#fde8eb', '#fff5f5': '#fde8eb', '#fff1f3': '#fde8eb', '#fde2e7': '#fde8eb',
-    '#fca5a5': '#f5b6c0', '#f4c7ce': '#f5b6c0', '#dc2626': '#e2445c', '#ef4444': '#e2445c',
-    '#b91c1c': '#d83a52', '#991b1b': '#d83a52', '#c00000': '#d83a52', '#9f1239': '#d83a52', '#9d174d': '#d83a52',
-    '#fce7f3': '#fde8eb',
-    // purples
-    '#7c3aed': '#a25ddc', '#5b21b6': '#7e3b8a', '#4a1a6e': '#7e3b8a', '#ede9fe': '#efe5fa', '#cffafe': '#e6f7ff'
-  };
-  function swap(m) { return MAP[m.toLowerCase()] || m; }
-  function inStr(str) { return String(str).replace(/#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b/g, swap); }
+  var FONT = "Calibri, Carlito, 'Segoe UI', Arial, sans-serif";
+  var INK = '#111111', CANVAS = '#FFFFFF', SECTION = '#F7F5F2', LINE = '#D8D4CE', RED = '#ED1B42';
+  var OK = '#087A43', WARN = '#A85B00', ERR = '#C5192D';
+  var SELECT = '#EFEAE4', MID = '#EDE9E4', FAINT = '#A39E97';
+  var OK_BG = '#E5F1EA', WARN_BG = '#FBF1E4', ERR_BG = '#FBE8EA', OK_LINE = '#B5D8C4', WARN_LINE = '#E8CFAE', ERR_LINE = '#EBB4BC';
+  function set(list, to, into) { list.split(' ').forEach(function (h) { into[h] = to; }); return into; }
+
+  var NEUTRAL = '#111827 #1f2937 #111 #374151 #0a0a0a #323338 #4b5563 #6b7280 #9ca3af #676879 #475569 #64748b #333 #222 #1e293b #0f172a';
+  var LIGHTGREY = '#d1d5db #e5e7eb #cbd5e1 #c3c6d4 #d0d4e4 #e6e9ef #e2e8f0 #dcdfec #f1f5f9 #f0f1f5 #f4f5f7 #f3f4f6 #e5e5e5';
+  var BLUE = '#1d4ed8 #2563eb #0073ea #0369a1 #1e40af #0060b9 #1e3a8a #1e3a5f #3b82f6 #155e75 #0891b2 #0086c0';
+  var LIGHTBLUE = '#f0f9ff #eff6ff #e0f2fe #dbeafe #bfdbfe #cce5ff #e6f2ff #bae6fd #e6f7ff #cffafe #93c5fd #a9cdf7 #9fc2f2 #b9c6da #e6f1fd';
+  var AMBER = '#92400e #b45309 #78350f #9d5d00 #854d0e #7c2d12 #d97706 #f59e0b #fbbf24 #c98a1b #b58a00';
+  var LIGHTAMBER = '#fffbeb #fef3c7 #fef9c3 #fff6e6 #fff1d6 #fff7ed #ffedd5';
+  var AMBERLINE = '#fde68a #ffd59a #fcd34d #ffe3b3 #efe1b3';
+  var RED_ = '#b91c1c #ef4444 #dc2626 #d83a52 #e2445c #991b1b #c00000 #9f1239 #9d174d';
+  var BRAND = '#ee1a42 #ed1b42 #c8123a';
+  var LIGHTRED = '#fee2e2 #fff5f5 #fff1f3 #fde2e7 #fde8eb #fce7f3 #fef2f2';
+  var REDLINE = '#fca5a5 #f5b6c0 #fecaca #f4c7ce';
+  var GREEN = '#16a34a #059669 #037f4c #00854d #065f46 #166534 #0f5132 #1d6f42 #0c7c59';
+  var LIGHTGREEN = '#dcfce7 #d1fae5 #f0fdf4 #dff6ea #eefbf4 #ecfdf5';
+  var GREENLINE = '#86efac #bfe3d5 #9ce0be #c7ecd8';
+  var PURPLE = '#7c3aed #5b21b6 #4a1a6e #7e3b8a #a25ddc';
+  var LIGHTPURPLE = '#ede9fe #efe5fa';
+  var PAGE = '#f9fafb #f8fafc #fafafa #f4f4f5 #eef0f6 #f6f7fb #f5f6f8';
+
+  var TEXT = {};
+  set(NEUTRAL, INK, TEXT); set(LIGHTGREY, FAINT, TEXT); set(BLUE, INK, TEXT); set(PURPLE, INK, TEXT);
+  set(AMBER, WARN, TEXT); set(RED_, ERR, TEXT); set(BRAND, RED, TEXT); set(GREEN, OK, TEXT);
+
+  var BG = {};
+  set(PAGE + ' #f1f5f9 #f3f4f6 #f4f5f7 #f0f1f5', SECTION, BG); set('#e5e7eb #e6e9ef #e2e8f0 #dcdfec #d1d5db', MID, BG);
+  set(LIGHTBLUE + ' ' + LIGHTPURPLE, SELECT, BG); set('#111827 #1f2937 #374151 #4b5563 #323338', INK, BG);
+  set(LIGHTGREEN, OK_BG, BG); set(LIGHTAMBER, WARN_BG, BG); set('#f59e0b #fbbf24 #d97706', WARN, BG);
+  set(LIGHTRED, ERR_BG, BG); set(BRAND + ' #dc2626 #ef4444 #e2445c', RED, BG); set('#b91c1c #d83a52 #991b1b', ERR, BG);
+  // Strong blues, greens and purples were the old action colours: on a button they become the primary red.
+  var ACTION = {}; set(BLUE + ' ' + GREEN + ' ' + PURPLE, 1, ACTION);
+  var ACTION_ELSE = {}; set(BLUE + ' ' + PURPLE, INK, ACTION_ELSE); set(GREEN, OK, ACTION_ELSE);
+
+  var LINE_MAP = {};
+  set(LIGHTGREY + ' #9ca3af', LINE, LINE_MAP); set('#374151 #111827 #323338 #6b7280 #4b5563 #676879', INK, LINE_MAP);
+  set(BLUE + ' ' + PURPLE, INK, LINE_MAP); set(LIGHTBLUE, LINE, LINE_MAP); set(AMBERLINE, WARN_LINE, LINE_MAP);
+  set('#f59e0b #d97706 #fbbf24', WARN, LINE_MAP); set(REDLINE, ERR_LINE, LINE_MAP); set(RED_, ERR, LINE_MAP);
+  set(BRAND, RED, LINE_MAP); set(GREENLINE, OK_LINE, LINE_MAP); set(GREEN, OK, LINE_MAP);
+
+  var HEX = /#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b/g;
+  function via(map) { return function (s) { return String(s).replace(HEX, function (m) { return map[m.toLowerCase()] || m; }); }; }
+  var text = via(TEXT), line = via(LINE_MAP);
+  function bg(v, isButton) {
+    var s = String(v);
+    if (/gradient\(/.test(s)) { var f = s.match(HEX); s = f ? f[0] : s; }
+    return s.replace(HEX, function (m) {
+      var k = m.toLowerCase();
+      if (ACTION[k]) return isButton ? RED : ACTION_ELSE[k];
+      return BG[k] || m;
+    });
+  }
   function px(v) { return typeof v === 'number' ? v : (typeof v === 'string' && /^[\d.]+px$/.test(v) ? parseFloat(v) : null); }
-  function size(n) { return n <= 10 ? 12 : n <= 12 ? 13 : n; }
-  var COLOUR_KEYS = ['color', 'backgroundColor', 'background', 'border', 'borderTop', 'borderBottom', 'borderLeft', 'borderRight',
-    'borderColor', 'borderTopColor', 'borderBottomColor', 'borderLeftColor', 'borderRightColor', 'outline', 'fill', 'stroke', 'boxShadow'];
+  function size(n) { return n <= 12 ? 13 : n === 13 ? 14 : n; }
+  var BORDER_KEYS = ['border', 'borderTop', 'borderBottom', 'borderLeft', 'borderRight', 'borderColor', 'borderTopColor',
+    'borderBottomColor', 'borderLeftColor', 'borderRightColor'];
   var memo = typeof WeakMap === 'function' ? new WeakMap() : null;
+
   function themeStyle(type, st) {
-    var o = {}, k;
+    var o = {}, k, isButton = type === 'button' || (type === 'label' && st.cursor === 'pointer');
     for (k in st) o[k] = st[k];
-    if ('fontFamily' in o) o.fontFamily = FONT;
+    if ('fontFamily' in o && !/mono/i.test(String(o.fontFamily))) o.fontFamily = FONT;
     var fs = px(o.fontSize); if (fs != null) o.fontSize = size(fs);
-    var br = px(o.borderRadius); if (br != null && br > 8 && br < 18) o.borderRadius = 8;
-    COLOUR_KEYS.forEach(function (key) { if (typeof o[key] === 'string' && /#/.test(o[key])) o[key] = inStr(o[key]); });
+    if (o.fontWeight >= 600 || o.fontWeight === 'bold') o.fontWeight = 700;
+    // Square-ish corners. Small dots and true circles keep theirs.
+    var br = px(o.borderRadius), w = px(o.width), hgt = px(o.height);
+    if (br != null && br > 4 && !(w != null && w === hgt && w <= 24)) o.borderRadius = isButton || type === 'input' || type === 'select' ? 3 : 4;
+    if (typeof o.color === 'string') o.color = text(o.color);
+    if (typeof o.fill === 'string') o.fill = text(o.fill);
+    if (typeof o.stroke === 'string') o.stroke = text(o.stroke);
+    var hadBg = false;
+    ['background', 'backgroundColor'].forEach(function (key) {
+      if (typeof o[key] === 'string' && (/#/.test(o[key]) || /gradient\(/.test(o[key]))) { o[key] = bg(o[key], isButton); hadBg = true; }
+    });
+    BORDER_KEYS.forEach(function (key) { if (typeof o[key] === 'string' && /#/.test(o[key])) o[key] = line(o[key]); });
+    if (typeof o.outline === 'string' && /#/.test(o.outline)) o.outline = o.outline.replace(HEX, function (m) { return BLUE.indexOf(m.toLowerCase()) >= 0 ? RED : (LINE_MAP[m.toLowerCase()] || m); });
+    // Cards lose their shadow and become bordered sections. Rings and inset bars stay (they mark selection).
+    if (typeof o.boxShadow === 'string' && o.boxShadow !== 'none') {
+      if (/inset|^0 0 0 /.test(o.boxShadow)) o.boxShadow = o.boxShadow.replace(HEX, function (m) { var x = m.toLowerCase(); return BLUE.indexOf(x) >= 0 ? RED : (LINE_MAP[x] || m); });
+      else {
+        o.boxShadow = 'none';
+        var white = !hadBg || /^(#fff|#ffffff|white)$/i.test(String(o.background || o.backgroundColor || ''));
+        if (white && !o.border && !o.borderTop && !o.borderBottom) o.border = '1px solid ' + LINE;
+      }
+    }
+    // Text-only buttons that used blue are now black links.
+    if ((isButton || type === 'a') && typeof st.color === 'string' && BLUE.indexOf(st.color.toLowerCase()) >= 0 &&
+        (!st.background || /^(none|transparent)$/.test(st.background)) && (!st.border || /^(none|0)$/.test(String(st.border)))) {
+      o.textDecoration = 'underline'; o.textUnderlineOffset = 2;
+    }
     return o;
   }
+
   var EMOJI = /[\u{1F300}-\u{1FAFF}\u{1F000}-\u{1F2FF}️‍]\s?/gu;
+  // One line-icon set (24px grid, 2px stroke) replaces the arrow and tick characters in button labels.
+  var GLYPH = /^\s*([↓⬇↑⬆↻↺⟲⟳→✓✔⚠])️?\s*/;
+  var ICON_OF = { '↓': 'down', '⬇': 'down', '↑': 'up', '⬆': 'up', '↻': 'redo', '↺': 'redo', '⟲': 'redo', '⟳': 'redo',
+    '→': 'right', '✓': 'check', '✔': 'check', '⚠': 'alert' };
+  var PATHS = {
+    down: ['M12 3v12', 'M7 10l5 5 5-5', 'M5 21h14'], up: ['M12 21V9', 'M7 14l5-5 5 5', 'M5 3h14'],
+    redo: ['M3 12a9 9 0 0 1 15.4-6.4L21 8', 'M21 3v5h-5', 'M21 12a9 9 0 0 1-15.4 6.4L3 16', 'M3 21v-5h5'],
+    fill: ['M12 5v14', 'M6 13l6 6 6-6'], right: ['M5 12h14', 'M13 6l6 6-6 6'], check: ['M20 6L9 17l-5-5'], alert: ['M12 9v4', 'M12 17h.01', 'M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z']
+  };
+  // Helper paragraphs the interface now explains by itself (column titles, tooltips, the controls).
+  var HIDE = ['ESPN · per day, per sports code', 'Import a QMS client schedule or the production specs export',
+    'Drag a creative from Creatives, or type it.', 'Drag a creative onto All markets, or onto a state that runs something different.',
+    'Drag a creative onto a week, a state, or a column heading', "Upload Fox's clear .xlsx", 'Drag a creative onto a panel’s week'];
+  function hidden(args) {
+    if (args.length !== 3 || typeof args[2] !== 'string') return false;
+    for (var i = 0; i < HIDE.length; i++) if (args[2].indexOf(HIDE[i]) === 0) return true;
+    return false;
+  }
   function noEmoji(v) {
     if (typeof v === 'string') return v.replace(EMOJI, '');
     if (Array.isArray(v)) { var ch = false, r = v.map(function (x) { var y = typeof x === 'string' ? noEmoji(x) : x; if (y !== x) ch = true; return y; }); return ch ? r : v; }
     return v;
   }
   var orig = React.createElement;
+  function icon(name) {
+    return orig('svg', { width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2.2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true,
+      style: { display: 'inline-block', verticalAlign: '-2px', marginRight: 6, flex: 'none' } },
+      PATHS[name].map(function (d, i) { return orig('path', { key: i, d: d }); }));
+  }
+  function filled(st) {
+    var b = st && (st.background || st.backgroundColor);
+    return typeof b === 'string' && !/^(#fff|#ffffff|white|none|transparent)$/i.test(b.trim());
+  }
   React.createElement = function (type, props) {
     if (typeof type === 'string' && arguments.length > 2) {
+      if ((type === 'div' || type === 'span' || type === 'p') && hidden(arguments)) return null;
       var a2 = Array.prototype.slice.call(arguments), ch2 = false;
-      for (var i = 2; i < a2.length; i++) { var y = noEmoji(a2[i]); if (y !== a2[i]) { a2[i] = y; ch2 = true; } }
+      var asButton = type === 'button' || (type === 'label' && props && props.style && props.style.cursor === 'pointer');
+      for (var i = 2; i < a2.length; i++) {
+        var v = a2[i];
+        if (asButton && typeof v === 'string' && GLYPH.test(v)) {
+          var g = ICON_OF[v.match(GLYPH)[1]], rest = v.replace(GLYPH, '').replace(EMOJI, '');
+          if (g === 'down' && /^all\b/i.test(rest)) g = 'fill'; // "all weeks" fills down, it isn't a download
+          a2.splice(i, 1, icon(g), rest); ch2 = true; i++;
+          // Downloads are file actions, not the primary action: filled ones turn black.
+          if (g === 'down' && props && filled(props.style)) {
+            var np0 = {}; for (var k0 in props) np0[k0] = props[k0];
+            np0.style = Object.assign({}, props.style, { background: '#111111', color: '#FFFFFF' });
+            delete np0.style.backgroundColor;
+            a2[1] = props = np0;
+          }
+          continue;
+        }
+        var y = noEmoji(v); if (y !== v) { a2[i] = y; ch2 = true; }
+      }
       if (ch2) return React.createElement.apply(React, a2);
     }
     if (props && props.style && typeof props.style === 'object' && typeof type === 'string') {
@@ -75,33 +173,34 @@
 
   var css = document.createElement('style');
   css.textContent = [
-    "html,body{background:#f6f7fb !important;color:#323338;min-height:100vh;font-family:" + FONT + " !important;font-size:14px;color-scheme:light;}",
+    "html,body{background:" + CANVAS + " !important;color:" + INK + ";min-height:100vh;font-family:" + FONT + " !important;font-size:15px;color-scheme:light;font-variant-numeric:tabular-nums;}",
     "body,button,input,select,textarea{font-family:" + FONT + " !important;}",
     "button{font-size:inherit;}",
-    "button:hover{filter:brightness(0.95);}",
-    "button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #0073ea !important;outline-offset:1px;}",
-    "input,select,textarea{border-radius:4px !important;color:#323338;}",
-    "input:not([type=checkbox]):not([type=radio]):not([type=file]),select,textarea{min-height:32px;border:1px solid #c3c6d4;background:#fff;}",
-    "input:hover,select:hover,textarea:hover{border-color:#323338;}",
-    "input:focus,select:focus,textarea:focus{border-color:#0073ea !important;}",
-    "input[type=checkbox],input[type=radio]{accent-color:#0073ea;}",
+    "button:hover{filter:brightness(0.94);}",
+    "button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid " + INK + " !important;outline-offset:1px;}",
+    "input,select,textarea{border-radius:3px !important;color:" + INK + ";}",
+    "input:not([type=checkbox]):not([type=radio]):not([type=file]),select,textarea{min-height:30px;border:1px solid " + LINE + ";background:#fff;}",
+    "input:hover,select:hover,textarea:hover{border-color:" + INK + ";}",
+    "input:focus,select:focus,textarea:focus{border-color:" + INK + " !important;}",
+    "input::placeholder,textarea::placeholder{color:" + FAINT + ";}",
+    "input[type=checkbox],input[type=radio]{accent-color:" + RED + ";}",
     "table{border-collapse:collapse;}",
-    "tbody tr:hover{background:#f5f6f8 !important;}",
-    "a{color:#0073ea;}",
-    "::selection{background:#cce5ff;color:#323338;}",
+    "thead th{position:sticky;top:0;z-index:2;}",
+    "th{color:" + INK + " !important;}",
+    "tbody tr:hover{background:#FAF8F5 !important;}",
+    "a{color:" + INK + ";}",
+    "::selection{background:#FBE3E8;color:" + INK + ";}",
     "::-webkit-scrollbar{width:10px;height:10px;}",
-    "::-webkit-scrollbar-thumb{background:#c3c6d4;border-radius:6px;}",
+    "::-webkit-scrollbar-thumb{background:" + LINE + ";border-radius:2px;}",
     "::-webkit-scrollbar-track{background:transparent;}",
     ".pb-wordmark{font-style:italic !important;letter-spacing:0 !important;}",
-    ".mi-nav-btn:not(.active):hover{background:#dcdfec !important;filter:none;}",
-    ".mi-row:hover{background:#f5f6f8;}",
-    ".mi-shell{animation:miFade .2s ease;}",
-    "@keyframes miFade{from{opacity:.7;}to{opacity:1;}}"
+    ".mi-nav-btn:not(.active):hover{background:" + SECTION + " !important;filter:none;}",
+    ".mi-row:hover{background:#FAF8F5;}"
   ].join('\n');
   document.head.appendChild(css);
   var fl = document.createElement('link');
   fl.rel = 'stylesheet';
-  fl.href = 'https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap';
+  fl.href = 'https://fonts.googleapis.com/css2?family=Carlito:wght@400;700&display=swap';
   document.head.appendChild(fl);
 })();
 var pbh = React.createElement;
@@ -171,22 +270,22 @@ function snapToSunday(iso) {
   return localISO(d);
 }
 const SV = "5";
-const BUILD = "28 Nov 2026";
-const BUILD_TIME = "6:20pm AEDT";
+const BUILD = "30 Nov 2026";
+const BUILD_TIME = "4:45pm AEDT";
 const fmt = s => s ? s.split('-').reverse().join('/') : '—';
 const fmtShort = s => s ? s.split('-').reverse().join('/').slice(0, 5) : '';
 const CATS = ["AFL", "NRL", "NFL", "NBA", "MLB", "Racing", "Foxcatcher/StatMate", "World Cup", "Other"];
 const CAT_ORDER = ["NRL", "AFL", "NFL", "NBA", "MLB", "Racing", "Foxcatcher/StatMate", "World Cup", "Other"];
 const CAT_COL = {
-  NRL: '#dc2626',
-  AFL: '#2563eb',
+  NRL: '#8E2C48',
+  AFL: '#1F4E8C',
   NFL: '#013369',
-  NBA: '#7c3aed',
-  MLB: '#0891b2',
-  Racing: '#059669',
-  'Foxcatcher/StatMate': '#d97706',
-  'World Cup': '#0369a1',
-  Other: '#6b7280'
+  NBA: '#B4531F',
+  MLB: '#0E6E74',
+  Racing: '#1E6B45',
+  'Foxcatcher/StatMate': '#9A6A0C',
+  'World Cup': '#5B3F8C',
+  Other: '#5E5A55'
 };
 const PLATFORMS = [{
   k: 'tv',
@@ -341,11 +440,11 @@ const RDC_DAYPARTS = [{
   }
 }];
 const RDC_DP_COL = {
-  morning: '#1e3a5f',
-  liveRaceday: '#0f5132',
-  liveRacenight: '#4a1a6e',
-  evening: '#7c2d12',
-  lateNight: '#374151'
+  morning: '#111111',
+  liveRaceday: '#111111',
+  liveRacenight: '#111111',
+  evening: '#111111',
+  lateNight: '#5E5A55'
 };
 function ordinal(n) {
   var s = ['th', 'st', 'nd', 'rd'],
@@ -1381,15 +1480,7 @@ function PlatformBar(props) {
         boxShadow: platform === p.k ? 'none' : '0 0 0 1px #e5e7eb'
       }
     }, p.label);
-  }), /*#__PURE__*/React.createElement("span", {
-    style: {
-      marginLeft: 8,
-      fontSize: 11,
-      color: '#9ca3af'
-    }
-  }, platformNets.map(function (n) {
-    return n.label + (n.geo ? ' (' + n.geo + ')' : '');
-  }).join(' · ')));
+  }));
 }
 function NetToggle(props) {
   var val = props.val,
@@ -2439,16 +2530,7 @@ function USBucket(props) {
 function PlatformTabHeader(props) {
   var tab = props.tab, planNet = props.planNet, setPlanNet = props.setPlanNet;
   var h = React.createElement;
-  if (tab === 'foxfooty') {
-    return h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14, padding: '10px 14px', backgroundColor: '#f9fafb', borderRadius: 8, border: '1px solid #e5e7eb' } },
-      h('span', { style: { fontSize: 13, fontWeight: 700, color: '#111827' } }, '🏈 Fox Footy'),
-      h('span', { style: { fontSize: 11, color: '#9ca3af' } }, 'National · TV rotation'));
-  }
-  if (tab === 'tapt') {
-    return h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14, padding: '10px 14px', backgroundColor: '#f9fafb', borderRadius: 8, border: '1px solid #e5e7eb' } },
-      h('span', { style: { fontSize: 13, fontWeight: 700, color: '#111827' } }, 'Tapt Media'),
-      h('span', { style: { fontSize: 11, color: '#9ca3af' } }, '2GB Sydney and 4BC Brisbane \u00b7 radio rotation'));
-  }
+  if (tab === 'foxfooty' || tab === 'tapt') return null;
   // radio: station sub-selector
   var stations = [['nine', 'Tapt Media'], ['sen', 'SEN Radio'], ['triplem', 'Triple M']];
   return h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14, padding: '10px 14px', backgroundColor: '#f9fafb', borderRadius: 8, border: '1px solid #e5e7eb', flexWrap: 'wrap' } },
@@ -2831,7 +2913,7 @@ function lfStatesOf(camp) {
   camp.panels.forEach(function (p) { s[p.state] = 1; });
   return LF_STATES.filter(function (x) { return s[x]; }).concat(Object.keys(s).filter(function (x) { return LF_STATES.indexOf(x) < 0; }));
 }
-var LF_TINTS = [['#fde2e7', '#9f1239'], ['#dbeafe', '#1e3a8a'], ['#d1fae5', '#065f46'], ['#fef3c7', '#92400e'], ['#ede9fe', '#5b21b6'], ['#cffafe', '#155e75'], ['#fce7f3', '#9d174d'], ['#e5e7eb', '#1f2937']];
+var LF_TINTS = [['#F6DDE3', '#8E1F3A'], ['#DCE6F2', '#1F3F6B'], ['#DDEEE3', '#1E5C3A'], ['#F6EAD2', '#7A4E06'], ['#E7E0F0', '#4B3277'], ['#D9EEEE', '#155B5E'], ['#F3E1EA', '#7C2453'], ['#E6E3DF', '#2F2C29']];
 function lfConceptList(camp) {
   var seen = {}, out = [];
   function add(v) { var c = String(v || '').trim(); if (c && !seen[c]) { seen[c] = 1; out.push(c); } }
@@ -2988,7 +3070,6 @@ function LargeFormat(props) {
   var hidden = h('input', { ref: fileRef, type: 'file', accept: '.xlsx,.xls', onChange: onFile, style: { display: 'none' } });
 
   var header = h('div', { style: { display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14, flexWrap: 'wrap' } },
-    h('span', { style: { fontSize: 15, fontWeight: 800, color: '#111827' } }, 'Large format'),
     h('span', { style: { fontSize: 11, color: '#9ca3af', maxWidth: 560 } }, 'Import a QMS client schedule or the production specs export from the campaign welcome email. Re-import a newer version onto the same campaign to update panels and weeks without losing the creative plan.'),
     h('button', { onClick: function () { pick('new'); }, style: Object.assign(btn('linear-gradient(90deg,#EE1A42,#c8123a)'), { marginLeft: 'auto' }) }, '+ Import QMS file'), hidden);
 
@@ -3163,7 +3244,7 @@ function LargeFormat(props) {
       (arm.c ? 'Placing ' + arm.c : 'Clearing') + ': click the cells. Press Esc or click the chip again to stop.',
       h('button', { onClick: function () { setArm(null); setOver(''); }, style: btn('#fff', '#374151') }, 'Done')) : null,
     h('div', { style: { fontSize: 11, color: '#6b7280', marginTop: 8 } },
-      'Each panel gets the creative in its own spec size, so a wrong size can’t be assigned' + (sizesList.length ? ' (' + sizesList.length + ' sizes in this campaign, e.g. ' + lfFileName(camp, concepts[0] || 'Creative', sizesList[0]) + ')' : '') + '. Hover a week on the Schedule tab to see the file.'));
+      (sizesList.length ? sizesList.length + ' sizes. ' : '') + 'Each panel gets the creative in its own size.'));
   var dl = h('datalist', { id: 'lf-concepts-' + camp.id }, concepts.map(function (c) { return h('option', { key: c, value: c }); }));
   var planTable = h('div', { style: card },
     h('div', { style: Object.assign({}, lab, { marginBottom: 4 }) }, 'Creative by week'),
@@ -3802,9 +3883,7 @@ function SevenEleven(props) {
 
   // header
   var header = h('div', { style: { display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14, flexWrap: 'wrap' } },
-    h('span', { style: { fontSize: 15, fontWeight: 800, color: '#111827' } }, '7-Eleven'),
-    h('span', { style: { fontSize: 11, color: '#9ca3af' } }, 'QMS The Convenience Network · programmatic · ' + TCN_SIZE.px + ' portrait'),
-    h('span', { style: { marginLeft: 16, fontSize: 13, fontWeight: 600 } }, 'Week commencing'),
+    h('span', { style: { fontSize: 13, fontWeight: 600 } }, 'Week commencing'),
     h('button', { onClick: function () { setWk(tcnAddDays(wk, -7)); }, style: Object.assign({}, inp, { cursor: 'pointer' }) }, '‹'),
     h('input', { type: 'date', value: wk, onChange: function (e) { if (e.target.value) setWk(tcnMonday(e.target.value)); }, style: Object.assign({}, inp, { padding: '5px 8px', fontSize: 13 }) }),
     h('button', { onClick: function () { setWk(tcnAddDays(wk, 7)); }, style: Object.assign({}, inp, { cursor: 'pointer' }) }, '›'),
@@ -3887,7 +3966,7 @@ function SevenEleven(props) {
   var preview = h('div', { style: card },
     h('div', { style: { display: 'flex', alignItems: 'baseline', gap: 10, marginBottom: 8, flexWrap: 'wrap' } },
       h('span', { style: lab }, 'What QMS gets for the week'),
-      h('span', { style: { fontSize: 11, color: '#6b7280' } }, res.cols.length + ' columns. Days and markets with the same creative share a column, and every % is rounded to 5.')),
+      h('span', { style: { fontSize: 11, color: '#6b7280' } }, res.cols.length + (res.cols.length === 1 ? ' column' : ' columns'))),
     res.gaps.length || probs.length ? h('div', { style: { fontSize: 12, color: '#92400e', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 8, padding: '6px 10px', marginBottom: 8 } },
       res.gaps.length ? h('div', null, 'No creative yet: ' + res.gaps.join(' · ')) : null, probs.length ? h('div', null, 'Check: ' + probs.join(' · ')) : null) : null,
     res.cols.length ? h('div', { style: { overflowX: 'auto' } }, h('table', { style: { borderCollapse: 'collapse' } },
@@ -4491,10 +4570,18 @@ function SportsCalendar(props) {
   groups.sort(function (a, b) { return a.key === 'season' ? -1 : b.key === 'season' ? 1 : a.key < b.key ? -1 : 1; });
 
   var cell = { padding: '0 12px', height: 40, borderBottom: '1px solid #e6e9ef', borderRight: '1px solid #e6e9ef', fontSize: 14, color: '#323338', whiteSpace: 'nowrap', boxSizing: 'border-box' };
-  var head = Object.assign({}, cell, { height: 36, fontSize: 13, color: '#676879', fontWeight: 400, textAlign: 'center', background: '#fff' });
-  function pill(text, bg, fg) {
-    return h('td', { style: Object.assign({}, cell, { padding: 0 }) },
-      h('div', { style: { height: 39, display: 'flex', alignItems: 'center', justifyContent: 'center', background: bg, color: fg || '#fff', fontSize: 13, fontWeight: 500 } }, text));
+  var head = Object.assign({}, cell, { height: 34, fontSize: 13, color: '#111111', fontWeight: 700, textAlign: 'left', background: '#F7F5F2' });
+  // Sport and tier are data, not status: plain text with a small colour key. Status gets a tag.
+  function swatch(col) { return h('span', { 'aria-hidden': true, style: { width: 10, height: 10, background: col, flex: '0 0 10px' } }); }
+  function pill(text, bg) {
+    return h('td', { style: cell }, text ? h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: 8 } }, swatch(bg), text) : null);
+  }
+  function statusCell(st) {
+    var c = st === 'LIVE' ? ['#E5F1EA', '#087A43'] : st === 'FINISHED' ? ['#FFFFFF', '#A39E97'] : ['#F7F5F2', '#111111'];
+    return h('td', { style: cell }, st ? h('span', { style: { display: 'inline-flex', alignItems: 'center', height: 22, padding: '0 8px', borderRadius: 2, background: c[0], color: c[1], fontSize: 13, fontWeight: 700, letterSpacing: '.02em' } }, st) : null);
+  }
+  function tierTag(t) {
+    return h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: t === 'Gold' ? 700 : 400, whiteSpace: 'nowrap' } }, swatch(TIER_COL[t] || '#c4c4c4'), t);
   }
   function chip(text, bg, fg) {
     return h('span', { style: { display: 'inline-flex', alignItems: 'center', height: 24, padding: '0 10px', borderRadius: 12, background: bg, color: fg, fontSize: 13, fontWeight: 500, whiteSpace: 'nowrap' } }, text);
@@ -4528,9 +4615,9 @@ function SportsCalendar(props) {
       h('td', { style: Object.assign({}, cell, { whiteSpace: 'normal', height: 'auto', padding: '8px 12px' }) },
         h('div', { style: { fontSize: 14, color: '#323338' } }, e.name),
         e.note ? h('div', { style: { fontSize: 13, color: '#676879', marginTop: 2 } }, e.note) : null),
-      pill(e.sport, SPORT_COL[e.sport] || '#c4c4c4', e.sport === 'Basketball' || e.sport === 'Rugby Union' || e.sport === 'Golf' ? '#323338' : '#fff'),
-      pill(e.tier || '', TIER_COL[e.tier] || '#c4c4c4', e.tier === 'Silver' ? '#323338' : '#fff'),
-      pill(e.status, SPORT_STATUS_COL[e.status]),
+      pill(e.sport, SPORT_COL[e.sport] || '#c4c4c4'),
+      pill(e.tier || '', TIER_COL[e.tier] || '#c4c4c4'),
+      statusCell(e.status),
       h('td', { style: Object.assign({}, cell, { whiteSpace: 'normal', lineHeight: 1.3 }) },
         h('div', null, spRange(e)), h('div', { style: { fontSize: 13, color: '#676879' } }, spCountdown(e))),
       h('td', { style: Object.assign({}, cell, { whiteSpace: 'normal', color: nets.length ? '#323338' : '#676879' }) }, nets.length ? nets.join(', ') : 'Social / digital'),
@@ -4551,7 +4638,7 @@ function SportsCalendar(props) {
       inWeek.length ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 6 } }, inWeek.map(function (e) {
         var nets = SPORT_NETS[e.sport] || [];
         return h('div', { key: 'w' + (e.id || e.name), style: { display: 'flex', alignItems: 'center', gap: 10, fontSize: 14, flexWrap: 'wrap' } },
-          chip(e.tier, TIER_COL[e.tier] || '#c4c4c4', e.tier === 'Silver' ? '#323338' : '#fff'),
+          tierTag(e.tier),
           h('span', { style: { fontWeight: 500 } }, e.name),
           h('span', { style: { color: '#676879' } }, spRange(e) + (nets.length ? ' · runs on ' + nets.join(', ') : '')));
       })) : h('div', { style: { fontSize: 14, color: '#676879' } }, 'No one-off events land in this MI week.'),
@@ -4665,7 +4752,7 @@ function navIcon(item, active) {
     var l = NAV_LOGOS[item.logo];
     return h('img', { src: l.src, alt: '', style: { height: Math.min(l.h, 18), width: 'auto', maxWidth: 48, objectFit: 'contain', display: 'block' } });
   }
-  var c = active ? '#0073ea' : '#676879';
+  var c = active ? '#ED1B42' : '#111111';
   if (item.icon === 'calendar') return h('svg', { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: c, strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', style: { display: 'block' } },
     h('rect', { x: 3, y: 4, width: 18, height: 17, rx: 2 }), h('path', { d: 'M3 9h18M8 2v4M16 2v4' }), h('circle', { cx: 12, cy: 15, r: 1.6, fill: c, stroke: 'none' }));
   return h('svg', { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: c, strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', style: { display: 'block' } },
@@ -6979,10 +7066,9 @@ function App() {
     }
   }, pbh('div', { style: { display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: '12px 24px', padding: '24px 0 16px', marginBottom: 20, borderBottom: '1px solid #e6e9ef' } },
     pbh('div', null,
-      pbh('div', { style: { fontSize: 26, fontWeight: 600, lineHeight: 1.2, color: '#323338' } }, (NAV_TABS.filter(function (t) { return t.k === tab; })[0] || { label: ({ send: 'Send', outputs: 'Outputs', email: 'Email' })[tab] || 'MI Planner' }).label),
-      pbh('div', { style: { fontSize: 14, color: '#676879', marginTop: 6 } }, 'MI Planner \u00b7 Material Instructions \u00b7 TV \u00b7 Radio \u00b7 Outdoor \u00b7 ', creatives.length, ' creatives')),
+      pbh('h1', { style: { fontSize: 28, fontWeight: 700, lineHeight: 1.15, color: '#111111', margin: 0 } }, (NAV_TABS.filter(function (t) { return t.k === tab; })[0] || { label: ({ send: 'Send', outputs: 'Outputs', email: 'Email' })[tab] || 'MI Planner' }).label)),
     pbh('div', { style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 } },
-      flash && pbh('span', { style: { fontSize: 14, fontWeight: 600, padding: '8px 14px', backgroundColor: '#00c875', color: '#fff', borderRadius: 4 } }, flash),
+      flash && pbh('span', { role: 'status', style: { fontSize: 14, fontWeight: 700, padding: '6px 12px', backgroundColor: '#087A43', color: '#fff', borderRadius: 2 } }, flash),
       pbh('div', { title: 'Build date and time, confirms which version you are viewing', style: { display: 'flex', alignItems: 'center', gap: 8, height: 32, boxSizing: 'border-box', padding: '0 12px', border: '1px solid #d0d4e4', borderRadius: 4, fontSize: 13, color: '#676879', background: '#fff', fontVariantNumeric: 'tabular-nums' } },
         pbh('span', null, 'Build'), pbh('span', { style: { color: '#323338', fontWeight: 600 } }, BUILD), pbh('span', null, BUILD_TIME)))), pbh("div", {
     style: {
@@ -7007,8 +7093,8 @@ function App() {
       style: {
         display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: sideMin ? 'center' : 'flex-start', gap: 10,
         width: '100%', height: 40, boxSizing: 'border-box', padding: sideMin ? 0 : '0 8px',
-        background: tab === item[0] ? '#cce5ff' : 'transparent', border: 0, borderRadius: 4,
-        color: '#323338', fontWeight: tab === item[0] ? 600 : 400, fontSize: 14, lineHeight: 1,
+        background: tab === item[0] ? '#F7F5F2' : 'transparent', border: 0, borderRadius: 0, boxShadow: tab === item[0] ? 'inset 4px 0 0 #ED1B42' : 'none',
+        color: '#111111', fontWeight: tab === item[0] ? 700 : 400, fontSize: 15, lineHeight: 1,
         whiteSpace: 'nowrap', cursor: 'pointer', textAlign: 'left'
       }
       , title: item[1]
