@@ -270,8 +270,8 @@ function snapToSunday(iso) {
   return localISO(d);
 }
 const SV = "5";
-const BUILD = "30 Nov 2026";
-const BUILD_TIME = "4:45pm AEDT";
+const BUILD = "2 Dec 2026";
+const BUILD_TIME = "3:52pm AEDT";
 const fmt = s => s ? s.split('-').reverse().join('/') : '—';
 const fmtShort = s => s ? s.split('-').reverse().join('/').slice(0, 5) : '';
 const CATS = ["AFL", "NRL", "NFL", "NBA", "MLB", "Racing", "Foxcatcher/StatMate", "World Cup", "Other"];
@@ -293,6 +293,10 @@ const PLATFORMS = [{
 }, {
   k: 'radio',
   label: '📻 Radio'
+}, {
+  k: 'ooh',
+  label: 'Outdoor',
+  libOnly: true
 }];
 const NETS = [{
   k: 'fox',
@@ -325,7 +329,26 @@ const NETS = [{
   label: 'Triple M',
   platform: 'radio',
   geo: 'Sydney metro'
+}, {
+  k: 'qms',
+  label: 'QMS',
+  platform: 'ooh',
+  geo: 'Large format',
+  customMI: true
 }];
+// An outdoor creative is one ticked for an outdoor network (QMS) and nothing else.
+function libIsOutdoor(c) {
+  var n = c && c.nets || {};
+  return NETS.some(function (x) { return x.platform === 'ooh' && n[x.k]; });
+}
+function libOutdoorOnly(c) {
+  var n = c && c.nets || {};
+  return libIsOutdoor(c) && !NETS.some(function (x) { return x.platform !== 'ooh' && n[x.k]; });
+}
+// Library rows for a platform view: Outdoor shows outdoor creatives; TV and Radio leave out outdoor-only ones.
+function libPlatformMatch(c, platform) {
+  return platform === 'ooh' ? libIsOutdoor(c) : !libOutdoorOnly(c);
+}
 const ALL_NET_KEYS = NETS.map(function (n) {
   return n.k;
 });
@@ -1462,7 +1485,7 @@ function PlatformBar(props) {
       color: '#6b7280',
       marginRight: 4
     }
-  }, "Platform:"), PLATFORMS.map(function (p) {
+  }, "Platform:"), PLATFORMS.filter(function (p) { return !p.libOnly || props.lib; }).map(function (p) {
     return /*#__PURE__*/React.createElement("button", {
       key: p.k,
       onClick: function () {
@@ -3122,6 +3145,10 @@ function LargeFormat(props) {
 
   // flags
   var flags = [];
+  var libTitles = {};
+  (props.creatives || []).forEach(function (c) { if (c.nets && c.nets.qms) libTitles[String(c.title || '').trim()] = 1; });
+  var notInLib = lfConceptList(camp).filter(function (c) { return !libTitles[c]; });
+  if (notInLib.length) flags.push((notInLib.length === 1 ? notInLib[0] + ' isn’t' : notInLib.join(', ') + ' aren’t') + ' in the Creative Library with QMS ticked. Add ' + (notInLib.length === 1 ? 'it' : 'them') + ' there (Library, Outdoor) so the plan uses the Library name.');
   if (!camp.qmsId) flags.push('No QMS campaign number yet, so file names use CAMPAIGNNO. It’s in the welcome email subject (e.g. #38271), or re-import the production specs export.');
   var noPx = camp.panels.filter(function (p) { return !p.px; });
   if (noPx.length) flags.push(noPx.length + (noPx.length === 1 ? ' panel has' : ' panels have') + ' no pixel size, so artwork can’t be matched to ' + (noPx.length === 1 ? 'it' : 'them') + ': ' + noPx.slice(0, 8).map(function (p) { return p.id; }).join(', ') + (noPx.length > 8 ? '…' : '') + '. Re-import the production specs export.');
@@ -3228,6 +3255,11 @@ function LargeFormat(props) {
       c || 'Clear',
       removable ? h('button', { onClick: function (e) { e.stopPropagation(); removeConcept(c); }, title: 'Remove ' + c, 'aria-label': 'Remove ' + c, style: { border: 0, background: 'none', color: t[1], cursor: 'pointer', padding: 0, fontSize: 14, lineHeight: 1 } }, '×') : null);
   }
+  var flightFrom = camp.weeks[0] || '', flightTo = camp.weeks.length ? lfAddDays(camp.weeks[camp.weeks.length - 1], 6) : '';
+  var libQms = (props.creatives || []).filter(function (c) {
+    return c.nets && c.nets.qms && String(c.title || '').trim() && (!c.air || !flightTo || c.air <= flightTo) && (!c.end || !flightFrom || c.end >= flightFrom);
+  });
+  var libPick = libQms.filter(function (c) { return concepts.indexOf(String(c.title || '').trim()) < 0; });
   var sizesList = Object.keys(sizes).filter(Boolean);
   var palette = h('div', { style: Object.assign({}, card, { position: 'sticky', top: 0, zIndex: 5 }) },
     h('div', { style: { display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap', marginBottom: 8 } },
@@ -3238,8 +3270,11 @@ function LargeFormat(props) {
     h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' } },
       concepts.map(chip),
       concepts.length ? chip('', 0) : null,
-      h('input', { value: newC, placeholder: 'Add a creative name', 'aria-label': 'Add a creative name', onChange: function (e) { setNewC(e.target.value); }, onKeyDown: function (e) { if (e.key === 'Enter') addConcept(newC); }, style: Object.assign({}, inp, { width: 220 }) }),
-      h('button', { onClick: function () { addConcept(newC); }, style: btn('#fff', '#374151') }, '+ Add')),
+      libPick.length ? h('select', { value: '', 'aria-label': 'Add a creative from the Creative Library', onChange: function (e) { addConcept(e.target.value); }, style: Object.assign({}, inp, { width: 260 }) },
+        h('option', { value: '' }, 'Add from Creative Library…'),
+        libPick.map(function (c) { return h('option', { key: c.keyNumber, value: String(c.title || '').trim() }, String(c.title || '').trim() + (c.keyNumber && c.keyNumber !== c.title ? ' · ' + c.keyNumber : '')); }))
+        : libQms.length ? null : h('span', { style: { fontSize: 12, color: '#5E5A55' } }, 'No QMS creatives in the Creative Library yet.'),
+      props.setTab ? h('button', { onClick: function () { if (props.setPlatform) props.setPlatform('ooh'); props.setTab('library'); }, style: btn('#fff', '#374151') }, '+ New in Creative Library') : null),
     arm ? h('div', { style: { display: 'flex', alignItems: 'center', gap: 10, fontSize: 12, color: '#0073ea', marginTop: 8 } },
       (arm.c ? 'Placing ' + arm.c : 'Clearing') + ': click the cells. Press Esc or click the chip again to stop.',
       h('button', { onClick: function () { setArm(null); setOver(''); }, style: btn('#fff', '#374151') }, 'Done')) : null,
@@ -4791,6 +4826,7 @@ function App() {
     if (tab === 'foxfooty') { if (platform !== 'tv') setPlatform('tv'); if (planNet !== 'fox') setPlanNet('fox'); }
     else if (tab === 'tapt') { if (platform !== 'radio') setPlatform('radio'); if (planNet !== 'nine') setPlanNet('nine'); }
     else if (tab === 'radio') { if (platform !== 'radio') setPlatform('radio'); if (['nine', 'sen', 'triplem'].indexOf(planNet) < 0) setPlanNet('nine'); }
+    if (tab !== 'library' && platform === 'ooh') setPlatform('tv');
   }, [tab]);
   var stON = useState('fox'),
     outNet = stON[0],
@@ -4987,7 +5023,7 @@ function App() {
           var r6 = await window.storage.get('mi_platform').catch(function () {
             return null;
           });
-          if (r6 && r6.value) setPlatform(r6.value);
+          if (r6 && r6.value && r6.value !== 'ooh') setPlatform(r6.value);
           var r8 = await window.storage.get('mi_showexp').catch(function () {
             return null;
           });
@@ -5149,7 +5185,7 @@ function App() {
     }
     if (!an.find(function (n) {
       return n.k === emailNet;
-    }) && an[0]) setEmailNet(an[0].k);
+    }) && an[0] && platform !== 'ooh') setEmailNet(an[0].k);
     setActiveNote(null);
   }, [platform]);
   var weekDates = useMemo(function () {
@@ -5196,12 +5232,12 @@ function App() {
     var g = {};
     CAT_ORDER.forEach(function (cat) {
       var it = creatives.filter(function (c) {
-        return c.cat === cat && (showExpired || !isExpired(c));
+        return c.cat === cat && (showExpired || !isExpired(c)) && libPlatformMatch(c, platform);
       });
       if (it.length) g[cat] = it;
     });
     return g;
-  }, [creatives, showExpired]);
+  }, [creatives, showExpired, platform]);
   function outRows(net) {
     return active.filter(function (c) {
       return c.nets && c.nets[net] && DAYS.some(function (d) {
@@ -6696,7 +6732,7 @@ function App() {
         if (d.tcn) setTcn(d.tcn);
         if (d.sen) setSen(d.sen);
         if (d.wc) setWC(snapToSunday(d.wc));
-        if (d.platform) setPlatform(d.platform);
+        if (d.platform && d.platform !== 'ooh') setPlatform(d.platform);
         zap('\u2713 Backup restored');
       } catch (err) {
         zap('\u26A0 Could not read backup file');
@@ -6963,9 +6999,14 @@ function App() {
     e.target.value = '';
   }
   function addCreative() {
-    if (!newC.keyNumber || !newC.title) return;
+    var title = String(newC.title || '').trim();
+    var key = String(newC.keyNumber || '').trim() || (libOutdoorOnly(newC) ? title : '');
+    if (!key || !title) return;
+    if (creatives.some(function (x) { return String(x.keyNumber || '').trim() === key; })) { zap('⚠ ' + key + ' is already in the Library'); return; }
     setC(function (p) {
       return p.concat([Object.assign({}, newC, {
+        keyNumber: key,
+        title: title,
         id: Date.now()
       })]);
     });
@@ -7160,7 +7201,7 @@ function App() {
   }), tab === 'sen' && /*#__PURE__*/React.createElement(SENTab, {
     sen: sen, setSen: setSen, creatives: creatives, zap: zap, getXLSX: getXLSX, setTab: setTab
   }), tab === 'outdoor' && /*#__PURE__*/React.createElement(LargeFormat, {
-    camps: lfCamps, setCamps: setLfCamps, zap: zap, getXLSX: getXLSX
+    camps: lfCamps, setCamps: setLfCamps, zap: zap, getXLSX: getXLSX, creatives: creatives, setTab: setTab, setPlatform: setPlatform
   }), tab === 'seven' && /*#__PURE__*/React.createElement(SevenEleven, {
     tcn: tcn, setTcn: setTcn, zap: zap, getXLSX: getXLSX
   }), tab === 'send' && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
@@ -7736,6 +7777,7 @@ function App() {
       }
     }, l, ": ", t > 0 ? t + '%' : '—', t === 100 ? ' ✓' : '');
   })))), tab === 'library' && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(PlatformBar, {
+    lib: true,
     platform: platform,
     setPlatform: setPlatform,
     platformNets: platformNets
@@ -7798,6 +7840,7 @@ function App() {
     }
   })), /*#__PURE__*/React.createElement("button", {
     onClick: function () {
+      if (!showAdd && platform === 'ooh') setNewC(Object.assign({}, BLANK, { dur: 'Static', cat: 'Other', mat: 'missing', nets: Object.assign({}, BLANK_NETS, { qms: true }) }));
       setShowAdd(function (v) {
         return !v;
       });
@@ -7826,14 +7869,14 @@ function App() {
       fontWeight: 700,
       marginBottom: 10
     }
-  }, "New Creative"), /*#__PURE__*/React.createElement("div", {
+  }, "New Creative", /*#__PURE__*/React.createElement("datalist", { id: 'mi-durs' }, ['15', '30', '45', '60', 'Static'].map(function (d) { return /*#__PURE__*/React.createElement("option", { key: d, value: d }); }))), /*#__PURE__*/React.createElement("div", {
     style: {
       display: 'grid',
       gridTemplateColumns: 'repeat(auto-fit,minmax(140px,1fr))',
       gap: 8,
       marginBottom: 8
     }
-  }, [['Key Number', 'keyNumber', 'text'], ['Title', 'title', 'text'], ['Duration (s)', 'dur', 'number']].map(function (f) {
+  }, [['Key Number', 'keyNumber', 'text'], ['Title', 'title', 'text'], ['Duration', 'dur', 'text']].map(function (f) {
     return /*#__PURE__*/React.createElement("div", {
       key: f[1]
     }, /*#__PURE__*/React.createElement("label", {
@@ -7841,6 +7884,8 @@ function App() {
     }, f[0]), /*#__PURE__*/React.createElement("input", {
       type: f[2],
       value: newC[f[1]],
+      list: f[1] === 'dur' ? 'mi-durs' : undefined,
+      placeholder: f[1] === 'keyNumber' && libOutdoorOnly(newC) ? 'Optional: blank uses the title' : f[1] === 'dur' ? '15, 30 or Static' : undefined,
       onChange: function (e) {
         var v = e.target.value,
           k = f[1];
@@ -8120,8 +8165,8 @@ function App() {
           textAlign: 'center'
         }
       }, /*#__PURE__*/React.createElement("input", {
-        type: "number",
-        min: 0,
+        type: "text",
+        list: 'mi-durs',
         value: c.dur,
         onChange: function (e) {
           updateCreativeField(c.id, 'dur', e.target.value);
