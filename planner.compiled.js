@@ -5151,7 +5151,7 @@ function App() {
   useEffect(function () {
     if (typeof window === 'undefined' || window.__xlsxStyleLoaded) return;
     var s = document.createElement('script');
-    s.src = '../vendor/xlsx.bundle.js';
+    s.src = 'vendor/xlsx.bundle.js';
     s.async = true;
     s.onload = function () {
       window.__xlsxStyleLoaded = true;
