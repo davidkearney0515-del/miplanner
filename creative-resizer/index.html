@@ -122,6 +122,40 @@
             <div class="range-labels"><span>Top</span><span>Bottom</span></div>
           </div>
 
+          <fieldset class="settings-box">
+            <legend>CGM panel</legend>
+            <label class="mini-upload" for="cgmUpload">
+              <input id="cgmUpload" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" />
+              <strong id="cgmUploadLabel">Drop in CGM artwork</strong>
+              <span>PNG, JPEG, WebP or SVG</span>
+            </label>
+            <label class="check-row"><input id="showCgm" type="checkbox" disabled />Include CGM on this size</label>
+            <div class="control-group slider-group compact-control">
+              <div class="label-row"><label for="cgmHeight">Bottom panel height</label><output id="cgmHeightValue">20%</output></div>
+              <input id="cgmHeight" type="range" min="10" max="30" value="20" />
+              <div class="range-labels"><span>10%</span><span>30%</span></div>
+            </div>
+            <div class="control-group compact-control">
+              <label for="cgmFit">CGM artwork fit</label>
+              <select id="cgmFit">
+                <option value="contain">Fit entire CGM</option>
+                <option value="cover">Fill CGM zone</option>
+              </select>
+            </div>
+            <button class="text-button remove-cgm" id="removeCgm" type="button" disabled>Remove CGM artwork</button>
+          </fieldset>
+
+          <fieldset class="settings-box safe-settings">
+            <legend>Safe area</legend>
+            <p>Preview guide only. It will not appear in exports.</p>
+            <div class="safe-grid">
+              <label>Top <input id="safeTop" type="number" min="0" max="30" value="6" /><span>%</span></label>
+              <label>Right <input id="safeRight" type="number" min="0" max="30" value="6" /><span>%</span></label>
+              <label>Bottom <input id="safeBottom" type="number" min="0" max="30" value="6" /><span>%</span></label>
+              <label>Left <input id="safeLeft" type="number" min="0" max="30" value="6" /><span>%</span></label>
+            </div>
+          </fieldset>
+
           <div class="control-actions">
             <button class="button button-secondary" id="applyAll" type="button">Apply layout to every size</button>
             <button class="text-button" id="resetCrop" type="button">Reset this size</button>
@@ -145,6 +179,7 @@
             <div class="canvas-shell" id="canvasShell">
               <canvas id="mainPreview" width="416" height="608"></canvas>
               <div class="safe-frame" id="safeFrame"><span>Safe area</span></div>
+              <div class="cgm-frame hidden" id="cgmFrame"><span>CGM 20%</span></div>
             </div>
           </div>
         </section>
@@ -200,7 +235,7 @@
 
     <footer>
       <span>PointsBet Creative Resizer</span>
-      <span>Prototype 02</span>
+      <span>Prototype 03</span>
     </footer>
 
     <script type="module" src="./app.js"></script>

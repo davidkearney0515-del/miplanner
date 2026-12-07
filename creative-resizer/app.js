@@ -25,6 +25,13 @@ const SPECS = [
   showLogo: true,
   showHeadline: true,
   showTagline: true,
+  cgmEnabled: false,
+  cgmHeight: 20,
+  cgmFit: "contain",
+  safeTop: 6,
+  safeRight: 6,
+  safeBottom: 6,
+  safeLeft: 6,
 }));
 
 const DEFAULT_SOURCE = "./assets/shaq-master.png";
@@ -63,6 +70,19 @@ const els = {
   mainPreview: document.querySelector("#mainPreview"),
   safeAreaToggle: document.querySelector("#safeAreaToggle"),
   safeFrame: document.querySelector("#safeFrame"),
+  cgmFrame: document.querySelector("#cgmFrame"),
+  cgmUpload: document.querySelector("#cgmUpload"),
+  cgmUploadZone: document.querySelector(".mini-upload"),
+  cgmUploadLabel: document.querySelector("#cgmUploadLabel"),
+  showCgm: document.querySelector("#showCgm"),
+  cgmHeight: document.querySelector("#cgmHeight"),
+  cgmHeightValue: document.querySelector("#cgmHeightValue"),
+  cgmFit: document.querySelector("#cgmFit"),
+  removeCgm: document.querySelector("#removeCgm"),
+  safeTop: document.querySelector("#safeTop"),
+  safeRight: document.querySelector("#safeRight"),
+  safeBottom: document.querySelector("#safeBottom"),
+  safeLeft: document.querySelector("#safeLeft"),
   sizeGrid: document.querySelector("#sizeGrid"),
   selectedCount: document.querySelector("#selectedCount"),
   selectAll: document.querySelector("#selectAll"),
@@ -80,6 +100,8 @@ let activeSpecId = SPECS[0].id;
 let renderQueued = false;
 let smartAssets = null;
 let usingSuppliedMaster = true;
+let cgmImage = null;
+let cgmObjectUrl = null;
 
 const activeSpec = () => SPECS.find((spec) => spec.id === activeSpecId);
 const sizeLabel = (spec) => `${spec.width.toLocaleString()} × ${spec.height.toLocaleString()}`;
@@ -145,7 +167,7 @@ function drawSmartArtwork(ctx, width, height, spec) {
   return true;
 }
 
-function drawArtwork(ctx, targetWidth, targetHeight, spec) {
+function drawPrimaryArtwork(ctx, targetWidth, targetHeight, spec) {
   ctx.clearRect(0, 0, targetWidth, targetHeight);
   ctx.fillStyle = spec.background;
   ctx.fillRect(0, 0, targetWidth, targetHeight);
@@ -177,6 +199,20 @@ function drawArtwork(ctx, targetWidth, targetHeight, spec) {
   ctx.drawImage(sourceImage, sx, sy, cropWidth, cropHeight, 0, 0, targetWidth, targetHeight);
 }
 
+function drawArtwork(ctx, targetWidth, targetHeight, spec) {
+  const hasCgm = Boolean(cgmImage && spec.cgmEnabled);
+  const cgmHeight = hasCgm ? Math.round(targetHeight * spec.cgmHeight / 100) : 0;
+  const artworkHeight = targetHeight - cgmHeight;
+  ctx.clearRect(0, 0, targetWidth, targetHeight);
+  drawPrimaryArtwork(ctx, targetWidth, artworkHeight, spec);
+  if (!hasCgm) return;
+
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, artworkHeight, targetWidth, cgmHeight);
+  if (spec.cgmFit === "cover") drawImageCover(ctx, cgmImage, 0, artworkHeight, targetWidth, cgmHeight, 50, 50);
+  else drawImageContain(ctx, cgmImage, 0, artworkHeight, targetWidth, cgmHeight);
+}
+
 function previewDimensions(spec, maxWidth, maxHeight) {
   const scale = Math.min(maxWidth / spec.width, maxHeight / spec.height);
   return {
@@ -196,6 +232,14 @@ function renderMainPreview() {
   els.mainPreview.style.height = `${dims.height}px`;
   els.canvasShell.style.width = `${dims.width}px`;
   els.canvasShell.style.height = `${dims.height}px`;
+  const cgmActive = Boolean(cgmImage && spec.cgmEnabled);
+  els.safeFrame.style.top = `${spec.safeTop}%`;
+  els.safeFrame.style.right = `${spec.safeRight}%`;
+  els.safeFrame.style.bottom = `${spec.safeBottom + (cgmActive ? spec.cgmHeight : 0)}%`;
+  els.safeFrame.style.left = `${spec.safeLeft}%`;
+  els.cgmFrame.style.height = `${spec.cgmHeight}%`;
+  els.cgmFrame.querySelector("span").textContent = `CGM ${spec.cgmHeight}%`;
+  els.cgmFrame.classList.toggle("hidden", !cgmActive);
   const ctx = els.mainPreview.getContext("2d");
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.imageSmoothingEnabled = true;
@@ -263,6 +307,18 @@ function syncControls() {
   els.focalY.value = spec.focalY;
   els.focalXValue.textContent = `${spec.focalX}%`;
   els.focalYValue.textContent = `${spec.focalY}%`;
+  els.showCgm.checked = spec.cgmEnabled;
+  els.showCgm.disabled = !cgmImage;
+  els.cgmHeight.value = spec.cgmHeight;
+  els.cgmHeightValue.textContent = `${spec.cgmHeight}%`;
+  els.cgmFit.value = spec.cgmFit;
+  els.cgmHeight.disabled = !cgmImage;
+  els.cgmFit.disabled = !cgmImage;
+  els.removeCgm.disabled = !cgmImage;
+  els.safeTop.value = spec.safeTop;
+  els.safeRight.value = spec.safeRight;
+  els.safeBottom.value = spec.safeBottom;
+  els.safeLeft.value = spec.safeLeft;
   els.backgroundGroup.style.opacity = spec.mode === "cover" ? ".45" : "1";
   els.elementToggles.classList.toggle("disabled", spec.mode !== "smart" || !usingSuppliedMaster);
 }
@@ -312,6 +368,30 @@ function handleUpload(file) {
   sourceObjectUrl = url;
   SPECS.forEach((spec) => { if (spec.mode === "smart") spec.mode = "cover"; });
   loadSource(url, file.name, false);
+}
+
+function handleCgmUpload(file) {
+  if (!file || !file.type.startsWith("image/")) {
+    setStatus("Please choose a PNG, JPEG, WebP or SVG CGM file.", "error");
+    return;
+  }
+  const url = URL.createObjectURL(file);
+  const next = new Image();
+  next.onload = () => {
+    if (cgmObjectUrl) URL.revokeObjectURL(cgmObjectUrl);
+    cgmObjectUrl = url;
+    cgmImage = next;
+    els.cgmUploadLabel.textContent = file.name;
+    SPECS.forEach((spec) => { spec.cgmEnabled = true; });
+    syncControls();
+    queueRender();
+    setStatus("CGM loaded and applied to every size.", "success");
+  };
+  next.onerror = () => {
+    URL.revokeObjectURL(url);
+    setStatus("That CGM could not be opened.", "error");
+  };
+  next.src = url;
 }
 
 function canvasToBlob(canvas, type, quality) {
@@ -510,13 +590,20 @@ els.applyAll.addEventListener("click", () => {
     spec.showLogo = current.showLogo;
     spec.showHeadline = current.showHeadline;
     spec.showTagline = current.showTagline;
+    spec.cgmEnabled = current.cgmEnabled;
+    spec.cgmHeight = current.cgmHeight;
+    spec.cgmFit = current.cgmFit;
+    spec.safeTop = current.safeTop;
+    spec.safeRight = current.safeRight;
+    spec.safeBottom = current.safeBottom;
+    spec.safeLeft = current.safeLeft;
   });
   renderCards();
   setStatus("Layout settings applied to all sizes.", "success");
 });
 
 els.resetCrop.addEventListener("click", () => {
-  Object.assign(activeSpec(), { mode: usingSuppliedMaster ? "smart" : "cover", focalX: 50, focalY: 50, background: "#f31343", showPhoto: true, showLogo: true, showHeadline: true, showTagline: true });
+  Object.assign(activeSpec(), { mode: usingSuppliedMaster ? "smart" : "cover", focalX: 50, focalY: 50, background: "#f31343", showPhoto: true, showLogo: true, showHeadline: true, showTagline: true, cgmEnabled: Boolean(cgmImage), cgmHeight: 20, cgmFit: "contain", safeTop: 6, safeRight: 6, safeBottom: 6, safeLeft: 6 });
   syncControls();
   renderCards();
 });
@@ -532,6 +619,39 @@ els.selectNone.addEventListener("click", () => {
 });
 
 els.safeAreaToggle.addEventListener("change", () => els.safeFrame.classList.toggle("hidden", !els.safeAreaToggle.checked));
+els.cgmUpload.addEventListener("change", () => handleCgmUpload(els.cgmUpload.files[0]));
+els.showCgm.addEventListener("change", () => {
+  activeSpec().cgmEnabled = els.showCgm.checked;
+  syncControls();
+  queueRender();
+});
+els.cgmHeight.addEventListener("input", () => {
+  activeSpec().cgmHeight = Number(els.cgmHeight.value);
+  els.cgmHeightValue.textContent = `${els.cgmHeight.value}%`;
+  queueRender();
+});
+els.cgmFit.addEventListener("change", () => {
+  activeSpec().cgmFit = els.cgmFit.value;
+  queueRender();
+});
+els.removeCgm.addEventListener("click", () => {
+  if (cgmObjectUrl) URL.revokeObjectURL(cgmObjectUrl);
+  cgmObjectUrl = null;
+  cgmImage = null;
+  els.cgmUpload.value = "";
+  els.cgmUploadLabel.textContent = "Drop in CGM artwork";
+  SPECS.forEach((spec) => { spec.cgmEnabled = false; });
+  syncControls();
+  queueRender();
+  setStatus("CGM artwork removed.", "success");
+});
+for (const [control, key] of [[els.safeTop, "safeTop"], [els.safeRight, "safeRight"], [els.safeBottom, "safeBottom"], [els.safeLeft, "safeLeft"]]) {
+  control.addEventListener("input", () => {
+    const value = clamp(Number(control.value) || 0, 0, 30);
+    activeSpec()[key] = value;
+    queueRender();
+  });
+}
 els.quality.addEventListener("input", () => { els.qualityValue.textContent = `${els.quality.value}%`; });
 els.outputFormat.addEventListener("change", () => {
   els.quality.disabled = els.outputFormat.value === "png";
@@ -560,6 +680,20 @@ for (const eventName of ["dragleave", "drop"]) {
   });
 }
 els.uploadZone.addEventListener("drop", (event) => handleUpload(event.dataTransfer.files[0]));
+
+for (const eventName of ["dragenter", "dragover"]) {
+  els.cgmUploadZone.addEventListener(eventName, (event) => {
+    event.preventDefault();
+    els.cgmUploadZone.classList.add("dragging");
+  });
+}
+for (const eventName of ["dragleave", "drop"]) {
+  els.cgmUploadZone.addEventListener(eventName, (event) => {
+    event.preventDefault();
+    els.cgmUploadZone.classList.remove("dragging");
+  });
+}
+els.cgmUploadZone.addEventListener("drop", (event) => handleCgmUpload(event.dataTransfer.files[0]));
 
 async function loadSmartAssets() {
   try {
