@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0d0f12" />
+    <title>PointsBet Creative Resizer</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <a class="brand" href="#" aria-label="PointsBet creative resizer home">
+        <span class="brand-mark"><i>POINTS</i><b>BET</b></span>
+        <span class="brand-divider"></span>
+        <span class="brand-product">Creative Resizer</span>
+      </a>
+      <div class="header-meta">
+        <span class="status-dot"></span>
+        <span>Local workspace</span>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="hero">
+        <div>
+          <p class="eyebrow">Production tool</p>
+          <h1>One master. Every required size.</h1>
+          <p class="hero-copy">Position the artwork once, review every format, then export production-ready files in a single ZIP.</p>
+        </div>
+        <div class="hero-badge">
+          <strong>14</strong>
+          <span>QMS sizes loaded</span>
+        </div>
+      </section>
+
+      <section class="source-panel panel">
+        <div class="panel-heading">
+          <div>
+            <span class="step">01</span>
+            <div>
+              <h2>Master artwork</h2>
+              <p>Using the supplied 1920 × 1080 Shaq concept.</p>
+            </div>
+          </div>
+          <button class="button button-quiet" id="resetSource" type="button">Restore supplied master</button>
+        </div>
+
+        <div class="source-grid">
+          <label class="upload-zone" id="uploadZone" for="sourceUpload">
+            <input id="sourceUpload" type="file" accept="image/png,image/jpeg,image/webp" />
+            <span class="upload-icon" aria-hidden="true">+</span>
+            <strong>Drop in replacement artwork</strong>
+            <span>PNG, JPEG or WebP</span>
+          </label>
+          <div class="source-summary">
+            <div class="source-thumb"><img id="sourceThumb" alt="Current master artwork" /></div>
+            <div>
+              <span class="source-kicker">Current source</span>
+              <strong id="sourceName">Shaq concept PSD composite</strong>
+              <span id="sourceDimensions">1920 × 1080 px</span>
+            </div>
+          </div>
+          <div class="source-note">
+            <span class="note-icon">i</span>
+            <p id="sourceModeNote">The Photoshop artwork is separated into movable logo, headline, CTA, photo and texture elements. The original PSD remains untouched.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="editor-grid">
+        <aside class="controls panel">
+          <div class="panel-heading compact">
+            <div>
+              <span class="step">02</span>
+              <div>
+                <h2>Adjust layout</h2>
+                <p id="activeSizeLabel">416 × 608 px</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label for="fitMode">Artwork treatment</label>
+            <select id="fitMode">
+              <option value="smart">Smart PSD layout</option>
+              <option value="cover">Fill and crop</option>
+              <option value="contain">Fit with background</option>
+            </select>
+          </div>
+
+          <div class="control-group" id="backgroundGroup">
+            <label for="backgroundColor">Background colour</label>
+            <div class="color-control">
+              <input id="backgroundColor" type="color" value="#f31343" />
+              <span id="backgroundValue">#F31343</span>
+            </div>
+          </div>
+
+          <fieldset class="element-toggles" id="elementToggles">
+            <legend>PSD elements</legend>
+            <label><input id="showPhoto" type="checkbox" checked />Photo</label>
+            <label><input id="showLogo" type="checkbox" checked />Logo</label>
+            <label><input id="showHeadline" type="checkbox" checked />Headline</label>
+            <label><input id="showTagline" type="checkbox" checked />CTA</label>
+          </fieldset>
+
+          <div class="control-group slider-group">
+            <div class="label-row">
+              <label for="focalX">Horizontal focus</label>
+              <output id="focalXValue">50%</output>
+            </div>
+            <input id="focalX" type="range" min="0" max="100" value="50" />
+            <div class="range-labels"><span>Left</span><span>Right</span></div>
+          </div>
+
+          <div class="control-group slider-group">
+            <div class="label-row">
+              <label for="focalY">Vertical focus</label>
+              <output id="focalYValue">50%</output>
+            </div>
+            <input id="focalY" type="range" min="0" max="100" value="50" />
+            <div class="range-labels"><span>Top</span><span>Bottom</span></div>
+          </div>
+
+          <div class="control-actions">
+            <button class="button button-secondary" id="applyAll" type="button">Apply layout to every size</button>
+            <button class="text-button" id="resetCrop" type="button">Reset this size</button>
+          </div>
+
+          <div class="control-tip">
+            <strong>Tip</strong>
+            <p>Select any size below to give it its own layout, elements and photo focus.</p>
+          </div>
+        </aside>
+
+        <section class="preview-panel panel">
+          <div class="preview-toolbar">
+            <div>
+              <span class="preview-label">Live preview</span>
+              <strong id="previewDimensions">416 × 608</strong>
+            </div>
+            <label class="toggle"><input id="safeAreaToggle" type="checkbox" checked /><span></span>Safe area</label>
+          </div>
+          <div class="preview-stage" id="previewStage">
+            <div class="canvas-shell" id="canvasShell">
+              <canvas id="mainPreview" width="416" height="608"></canvas>
+              <div class="safe-frame" id="safeFrame"><span>Safe area</span></div>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <section class="sizes-panel panel">
+        <div class="panel-heading">
+          <div>
+            <span class="step">03</span>
+            <div>
+              <h2>Review output sizes</h2>
+              <p><span id="selectedCount">14</span> of 14 selected for export.</p>
+            </div>
+          </div>
+          <div class="selection-actions">
+            <button class="text-button" id="selectAll" type="button">Select all</button>
+            <button class="text-button" id="selectNone" type="button">Clear selection</button>
+          </div>
+        </div>
+        <div class="size-grid" id="sizeGrid"></div>
+      </section>
+
+      <section class="export-panel panel">
+        <div class="panel-heading compact">
+          <div>
+            <span class="step">04</span>
+            <div>
+              <h2>Export artwork</h2>
+              <p>Files are generated in your browser and are not uploaded.</p>
+            </div>
+          </div>
+        </div>
+        <div class="export-controls">
+          <div class="control-group">
+            <label for="outputFormat">File format</label>
+            <select id="outputFormat">
+              <option value="jpeg">JPEG</option>
+              <option value="png">PNG</option>
+            </select>
+          </div>
+          <div class="control-group slider-group quality-control">
+            <div class="label-row"><label for="quality">JPEG quality</label><output id="qualityValue">92%</output></div>
+            <input id="quality" type="range" min="60" max="100" value="92" />
+          </div>
+          <button class="button button-primary" id="downloadZip" type="button">
+            <span>Download selected sizes</span>
+            <small>ZIP</small>
+          </button>
+        </div>
+        <div class="export-status" id="exportStatus" role="status" aria-live="polite"></div>
+      </section>
+    </main>
+
+    <footer>
+      <span>PointsBet Creative Resizer</span>
+      <span>Prototype 02</span>
+    </footer>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

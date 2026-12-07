@@ -270,8 +270,8 @@ function snapToSunday(iso) {
   return localISO(d);
 }
 const SV = "5";
-const BUILD = "2 Dec 2026";
-const BUILD_TIME = "3:52pm AEDT";
+const BUILD = "8 Dec 2026";
+const BUILD_TIME = "7:03pm AEDT";
 const fmt = s => s ? s.split('-').reverse().join('/') : '—';
 const fmtShort = s => s ? s.split('-').reverse().join('/').slice(0, 5) : '';
 const CATS = ["AFL", "NRL", "NFL", "NBA", "MLB", "Racing", "Foxcatcher/StatMate", "World Cup", "Other"];
@@ -4772,6 +4772,7 @@ function SportsCalendar(props) {
 var NAV_TABS = [
   { k: 'sports', label: 'Sports Calendar', icon: 'calendar' },
   { k: 'library', label: 'Library', icon: 'library' },
+  { k: 'resizer', label: 'Creative Resizer', icon: 'resize' },
   { k: 'foxfooty', label: 'Fox Footy', logo: 'fox' },
   { k: 'ussports', label: 'ESPN', logo: 'espn' },
   { k: 'rdcmi', label: 'RDC', logo: 'rdc' },
@@ -4790,6 +4791,8 @@ function navIcon(item, active) {
   var c = active ? '#ED1B42' : '#111111';
   if (item.icon === 'calendar') return h('svg', { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: c, strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', style: { display: 'block' } },
     h('rect', { x: 3, y: 4, width: 18, height: 17, rx: 2 }), h('path', { d: 'M3 9h18M8 2v4M16 2v4' }), h('circle', { cx: 12, cy: 15, r: 1.6, fill: c, stroke: 'none' }));
+  if (item.icon === 'resize') return h('svg', { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: c, strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', style: { display: 'block' } },
+    h('path', { d: 'M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5M3 8l6-6M21 8l-6-6M3 16l6 6M21 16l-6 6' }));
   return h('svg', { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: c, strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', style: { display: 'block' } },
     h('rect', { x: 3, y: 5, width: 18, height: 15, rx: 2 }), h('path', { d: 'M3 10h18M8 5l1.5 5M13 5l1.5 5' }));
 }
@@ -7189,7 +7192,20 @@ function App() {
     style: {
       display: 'none'
     }
-  })))), tab === 'sports' && React.createElement(SportsCalendar, { wc: wc, setWC: setWC, creatives: creatives }), tab === 'ussports' && /*#__PURE__*/React.createElement(USSports, {
+  })))), tab === 'resizer' && /*#__PURE__*/React.createElement("iframe", {
+    src: "creative-resizer/index.html?embedded=1",
+    title: "PointsBet Creative Resizer",
+    allow: "clipboard-write",
+    style: {
+      display: 'block',
+      width: '100%',
+      height: 'calc(100vh - 118px)',
+      minHeight: 720,
+      border: 0,
+      borderRadius: 8,
+      background: '#f4f5f7'
+    }
+  }), tab === 'sports' && React.createElement(SportsCalendar, { wc: wc, setWC: setWC, creatives: creatives }), tab === 'ussports' && /*#__PURE__*/React.createElement(USSports, {
     wc: wc, setWc: setWC, fmt: fmt, creatives: creatives, isExpired: isExpired,
     US_SHOWTYPES: US_SHOWTYPES, US_SPORT_ORDER: US_SPORT_ORDER,
     CAT_COL: CAT_COL, stripDur: stripDur, DAYS: DAYS, DAY_L: DAY_L, getWeekDates: getWeekDates,

@@ -1,0 +1,93 @@
+{
+  "source": "shaq concept \u2013 1920\u00d71080_1796622588245.psd",
+  "canvas": {
+    "width": 1920,
+    "height": 1080
+  },
+  "elements": {
+    "photo": {
+      "file": "./assets/layers/photo.png",
+      "name": "image 24",
+      "bbox": {
+        "x": 1101,
+        "y": 0,
+        "width": 828,
+        "height": 1084
+      },
+      "pixelSize": {
+        "width": 828,
+        "height": 1084
+      }
+    },
+    "textureWhite": {
+      "file": "./assets/layers/texture-white.png",
+      "name": "Texture",
+      "bbox": {
+        "x": 1050,
+        "y": 1,
+        "width": 53,
+        "height": 1099
+      },
+      "pixelSize": {
+        "width": 53,
+        "height": 1099
+      }
+    },
+    "textureBlack": {
+      "file": "./assets/layers/texture-black.png",
+      "name": "Texture",
+      "bbox": {
+        "x": 944,
+        "y": 1,
+        "width": 53,
+        "height": 1099
+      },
+      "pixelSize": {
+        "width": 53,
+        "height": 1099
+      }
+    },
+    "logo": {
+      "file": "./assets/layers/logo.png",
+      "name": "YBWD Lock Up",
+      "bbox": {
+        "x": 312,
+        "y": 100,
+        "width": 318,
+        "height": 105
+      },
+      "pixelSize": {
+        "width": 318,
+        "height": 105
+      }
+    },
+    "headline": {
+      "file": "./assets/layers/headline.png",
+      "name": "DID WE BUY THIS AD TO USE SHAQ\u2019S IMAGE ONE LAST TIME?",
+      "bbox": {
+        "x": 85,
+        "y": 395,
+        "width": 774,
+        "height": 294
+      },
+      "pixelSize": {
+        "width": 774,
+        "height": 294
+      }
+    },
+    "tagline": {
+      "file": "./assets/layers/tagline.png",
+      "name": "YBWD Lock Up",
+      "bbox": {
+        "x": 227,
+        "y": 883,
+        "width": 488,
+        "height": 100
+      },
+      "pixelSize": {
+        "width": 488,
+        "height": 100
+      }
+    }
+  }
+}

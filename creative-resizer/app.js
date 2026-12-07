@@ -1,0 +1,589 @@
+const SPECS = [
+  { width: 416, height: 608, files: "JPEG", slots: "60" },
+  { width: 420, height: 160, files: "JPEG", slots: "10" },
+  { width: 480, height: 800, files: "JPEG / MP4", slots: "8" },
+  { width: 800, height: 208, files: "JPEG", slots: "8 / 10 / 30" },
+  { width: 896, height: 288, files: "JPEG", slots: "30" },
+  { width: 900, height: 300, files: "JPEG", slots: "45" },
+  { width: 1000, height: 260, files: "JPEG", slots: "30" },
+  { width: 1120, height: 320, files: "JPEG", slots: "30" },
+  { width: 1176, height: 288, files: "JPEG", slots: "30" },
+  { width: 1184, height: 280, files: "JPEG", slots: "30" },
+  { width: 1200, height: 400, files: "JPEG", slots: "30" },
+  { width: 1248, height: 320, files: "JPEG", slots: "8 / 10 / 30 / 45" },
+  { width: 1440, height: 480, files: "JPEG", slots: "30" },
+  { width: 8960, height: 360, files: "JPEG / MP4", slots: "8" },
+].map((spec, index) => ({
+  ...spec,
+  id: `spec-${index}`,
+  selected: true,
+  mode: "smart",
+  focalX: 50,
+  focalY: 50,
+  background: "#f31343",
+  showPhoto: true,
+  showLogo: true,
+  showHeadline: true,
+  showTagline: true,
+}));
+
+const DEFAULT_SOURCE = "./assets/shaq-master.png";
+
+if (new URLSearchParams(window.location.search).get("embedded") === "1") {
+  document.documentElement.classList.add("embedded");
+}
+const DEFAULT_NAME = "Shaq concept PSD composite";
+
+const els = {
+  upload: document.querySelector("#sourceUpload"),
+  uploadZone: document.querySelector("#uploadZone"),
+  sourceThumb: document.querySelector("#sourceThumb"),
+  sourceName: document.querySelector("#sourceName"),
+  sourceDimensions: document.querySelector("#sourceDimensions"),
+  resetSource: document.querySelector("#resetSource"),
+  activeSizeLabel: document.querySelector("#activeSizeLabel"),
+  fitMode: document.querySelector("#fitMode"),
+  backgroundGroup: document.querySelector("#backgroundGroup"),
+  backgroundColor: document.querySelector("#backgroundColor"),
+  backgroundValue: document.querySelector("#backgroundValue"),
+  elementToggles: document.querySelector("#elementToggles"),
+  showPhoto: document.querySelector("#showPhoto"),
+  showLogo: document.querySelector("#showLogo"),
+  showHeadline: document.querySelector("#showHeadline"),
+  showTagline: document.querySelector("#showTagline"),
+  focalX: document.querySelector("#focalX"),
+  focalY: document.querySelector("#focalY"),
+  focalXValue: document.querySelector("#focalXValue"),
+  focalYValue: document.querySelector("#focalYValue"),
+  applyAll: document.querySelector("#applyAll"),
+  resetCrop: document.querySelector("#resetCrop"),
+  previewDimensions: document.querySelector("#previewDimensions"),
+  previewStage: document.querySelector("#previewStage"),
+  canvasShell: document.querySelector("#canvasShell"),
+  mainPreview: document.querySelector("#mainPreview"),
+  safeAreaToggle: document.querySelector("#safeAreaToggle"),
+  safeFrame: document.querySelector("#safeFrame"),
+  sizeGrid: document.querySelector("#sizeGrid"),
+  selectedCount: document.querySelector("#selectedCount"),
+  selectAll: document.querySelector("#selectAll"),
+  selectNone: document.querySelector("#selectNone"),
+  outputFormat: document.querySelector("#outputFormat"),
+  quality: document.querySelector("#quality"),
+  qualityValue: document.querySelector("#qualityValue"),
+  downloadZip: document.querySelector("#downloadZip"),
+  exportStatus: document.querySelector("#exportStatus"),
+};
+
+let sourceImage = new Image();
+let sourceObjectUrl = null;
+let activeSpecId = SPECS[0].id;
+let renderQueued = false;
+let smartAssets = null;
+let usingSuppliedMaster = true;
+
+const activeSpec = () => SPECS.find((spec) => spec.id === activeSpecId);
+const sizeLabel = (spec) => `${spec.width.toLocaleString()} × ${spec.height.toLocaleString()}`;
+
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value));
+}
+
+function drawImageContain(ctx, image, x, y, width, height) {
+  const scale = Math.min(width / image.naturalWidth, height / image.naturalHeight);
+  const drawWidth = image.naturalWidth * scale;
+  const drawHeight = image.naturalHeight * scale;
+  ctx.drawImage(image, x + (width - drawWidth) / 2, y + (height - drawHeight) / 2, drawWidth, drawHeight);
+}
+
+function drawImageCover(ctx, image, x, y, width, height, focalX = 50, focalY = 50) {
+  const sourceWidth = image.naturalWidth;
+  const sourceHeight = image.naturalHeight;
+  const cropWidth = Math.min(sourceWidth, sourceHeight * (width / height));
+  const cropHeight = Math.min(sourceHeight, sourceWidth * (height / width));
+  const sx = clamp(sourceWidth * (focalX / 100) - cropWidth / 2, 0, sourceWidth - cropWidth);
+  const sy = clamp(sourceHeight * (focalY / 100) - cropHeight / 2, 0, sourceHeight - cropHeight);
+  ctx.drawImage(image, sx, sy, cropWidth, cropHeight, x, y, width, height);
+}
+
+function drawSmartArtwork(ctx, width, height, spec) {
+  ctx.fillStyle = spec.background;
+  ctx.fillRect(0, 0, width, height);
+  if (!smartAssets) return false;
+
+  const ratio = width / height;
+  const { photo, textureBlack, textureWhite, logo, headline, tagline } = smartAssets;
+  if (ratio >= 8) {
+    if (spec.showLogo) drawImageContain(ctx, logo, width * .018, height * .14, width * .115, height * .72);
+    if (spec.showHeadline) drawImageContain(ctx, headline, width * .15, height * .08, width * .43, height * .84);
+    if (spec.showTagline) drawImageContain(ctx, tagline, width * .62, height * .23, width * .145, height * .54);
+    if (spec.showPhoto) {
+      ctx.drawImage(textureBlack, width * .782, 0, width * .008, height);
+      ctx.drawImage(textureWhite, width * .798, 0, width * .008, height);
+      drawImageCover(ctx, photo, width * .82, 0, width * .18, height, spec.focalX, spec.focalY);
+    }
+    return true;
+  }
+
+  if (ratio < .9) {
+    if (spec.showPhoto) drawImageCover(ctx, photo, 0, 0, width, height * .49, spec.focalX, spec.focalY);
+    ctx.fillStyle = spec.background;
+    ctx.fillRect(0, height * .47, width, height * .53);
+    if (spec.showLogo) drawImageContain(ctx, logo, width * .07, height * .035, width * .48, height * .12);
+    if (spec.showHeadline) drawImageContain(ctx, headline, width * .06, height * .535, width * .88, height * .29);
+    if (spec.showTagline) drawImageContain(ctx, tagline, width * .16, height * .865, width * .68, height * .085);
+    return true;
+  }
+
+  if (spec.showPhoto) {
+    ctx.drawImage(textureBlack, width * .492, 0, width * .027, height);
+    ctx.drawImage(textureWhite, width * .548, 0, width * .027, height);
+    drawImageCover(ctx, photo, width * .575, 0, width * .425, height, spec.focalX, spec.focalY);
+  }
+  if (spec.showLogo) drawImageContain(ctx, logo, width * .055, height * .075, width * .25, height * .14);
+  if (spec.showHeadline) drawImageContain(ctx, headline, width * .035, height * .34, width * .425, height * .34);
+  if (spec.showTagline) drawImageContain(ctx, tagline, width * .105, height * .805, width * .27, height * .12);
+  return true;
+}
+
+function drawArtwork(ctx, targetWidth, targetHeight, spec) {
+  ctx.clearRect(0, 0, targetWidth, targetHeight);
+  ctx.fillStyle = spec.background;
+  ctx.fillRect(0, 0, targetWidth, targetHeight);
+
+  const sw = sourceImage.naturalWidth;
+  const sh = sourceImage.naturalHeight;
+  if (!sw || !sh) return;
+
+  if (spec.mode === "smart" && usingSuppliedMaster && drawSmartArtwork(ctx, targetWidth, targetHeight, spec)) return;
+
+  if (spec.mode === "contain") {
+    const scale = Math.min(targetWidth / sw, targetHeight / sh);
+    const dw = sw * scale;
+    const dh = sh * scale;
+    const freeX = targetWidth - dw;
+    const freeY = targetHeight - dh;
+    const dx = freeX * (spec.focalX / 100);
+    const dy = freeY * (spec.focalY / 100);
+    ctx.drawImage(sourceImage, dx, dy, dw, dh);
+    return;
+  }
+
+  const cropWidth = Math.min(sw, sh * (targetWidth / targetHeight));
+  const cropHeight = Math.min(sh, sw * (targetHeight / targetWidth));
+  const focalPixelX = sw * (spec.focalX / 100);
+  const focalPixelY = sh * (spec.focalY / 100);
+  const sx = clamp(focalPixelX - cropWidth / 2, 0, sw - cropWidth);
+  const sy = clamp(focalPixelY - cropHeight / 2, 0, sh - cropHeight);
+  ctx.drawImage(sourceImage, sx, sy, cropWidth, cropHeight, 0, 0, targetWidth, targetHeight);
+}
+
+function previewDimensions(spec, maxWidth, maxHeight) {
+  const scale = Math.min(maxWidth / spec.width, maxHeight / spec.height);
+  return {
+    width: Math.max(1, Math.round(spec.width * scale)),
+    height: Math.max(1, Math.round(spec.height * scale)),
+  };
+}
+
+function renderMainPreview() {
+  const spec = activeSpec();
+  const bounds = els.previewStage.getBoundingClientRect();
+  const dims = previewDimensions(spec, Math.max(180, bounds.width - 58), Math.max(180, bounds.height - 58));
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  els.mainPreview.width = Math.round(dims.width * dpr);
+  els.mainPreview.height = Math.round(dims.height * dpr);
+  els.mainPreview.style.width = `${dims.width}px`;
+  els.mainPreview.style.height = `${dims.height}px`;
+  els.canvasShell.style.width = `${dims.width}px`;
+  els.canvasShell.style.height = `${dims.height}px`;
+  const ctx = els.mainPreview.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  drawArtwork(ctx, dims.width, dims.height, spec);
+}
+
+function renderCardPreview(spec) {
+  const canvas = document.querySelector(`[data-canvas="${spec.id}"]`);
+  if (!canvas) return;
+  const dims = previewDimensions(spec, 260, 100);
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.round(dims.width * dpr);
+  canvas.height = Math.round(dims.height * dpr);
+  canvas.style.width = `${dims.width}px`;
+  canvas.style.height = `${dims.height}px`;
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  drawArtwork(ctx, dims.width, dims.height, spec);
+}
+
+function queueRender() {
+  if (renderQueued) return;
+  renderQueued = true;
+  requestAnimationFrame(() => {
+    renderQueued = false;
+    renderMainPreview();
+    SPECS.forEach(renderCardPreview);
+  });
+}
+
+function renderCards() {
+  els.sizeGrid.innerHTML = SPECS.map((spec) => `
+    <article class="size-card ${spec.id === activeSpecId ? "active" : ""} ${spec.selected ? "" : "inactive"}" data-spec="${spec.id}">
+      <div class="card-preview"><canvas data-canvas="${spec.id}" aria-label="Preview for ${sizeLabel(spec)}"></canvas></div>
+      <span class="crop-indicator">${spec.mode === "smart" ? "Smart" : spec.mode === "cover" ? "Crop" : "Fit"}</span>
+      <div class="card-footer">
+        <div>
+          <strong>${sizeLabel(spec)} px</strong>
+          <span>${spec.files} · ${spec.slots}s slot</span>
+        </div>
+        <input class="card-check" type="checkbox" ${spec.selected ? "checked" : ""} aria-label="Include ${sizeLabel(spec)} in export" />
+      </div>
+    </article>
+  `).join("");
+  updateSelectionCount();
+  queueRender();
+}
+
+function syncControls() {
+  const spec = activeSpec();
+  const label = `${sizeLabel(spec)} px`;
+  els.activeSizeLabel.textContent = label;
+  els.previewDimensions.textContent = sizeLabel(spec);
+  els.fitMode.value = spec.mode;
+  els.backgroundColor.value = spec.background;
+  els.backgroundValue.textContent = spec.background.toUpperCase();
+  els.showPhoto.checked = spec.showPhoto;
+  els.showLogo.checked = spec.showLogo;
+  els.showHeadline.checked = spec.showHeadline;
+  els.showTagline.checked = spec.showTagline;
+  els.focalX.value = spec.focalX;
+  els.focalY.value = spec.focalY;
+  els.focalXValue.textContent = `${spec.focalX}%`;
+  els.focalYValue.textContent = `${spec.focalY}%`;
+  els.backgroundGroup.style.opacity = spec.mode === "cover" ? ".45" : "1";
+  els.elementToggles.classList.toggle("disabled", spec.mode !== "smart" || !usingSuppliedMaster);
+}
+
+function updateActiveSpec(id) {
+  activeSpecId = id;
+  document.querySelectorAll(".size-card").forEach((card) => card.classList.toggle("active", card.dataset.spec === id));
+  syncControls();
+  queueRender();
+}
+
+function updateSelectionCount() {
+  const selected = SPECS.filter((spec) => spec.selected).length;
+  els.selectedCount.textContent = selected;
+  els.downloadZip.disabled = selected === 0;
+}
+
+function setStatus(message, state = "") {
+  els.exportStatus.textContent = message;
+  els.exportStatus.className = `export-status ${state}`.trim();
+}
+
+function loadSource(src, name = DEFAULT_NAME, suppliedMaster = false) {
+  const next = new Image();
+  next.onload = () => {
+    sourceImage = next;
+    usingSuppliedMaster = suppliedMaster;
+    els.fitMode.querySelector('[value="smart"]').disabled = !suppliedMaster;
+    els.sourceThumb.src = src;
+    els.sourceName.textContent = name;
+    els.sourceDimensions.textContent = `${next.naturalWidth.toLocaleString()} × ${next.naturalHeight.toLocaleString()} px`;
+    setStatus("Master artwork loaded.", "success");
+    syncControls();
+    queueRender();
+  };
+  next.onerror = () => setStatus("That artwork could not be opened. Try a PNG, JPEG or WebP file.", "error");
+  next.src = src;
+}
+
+function handleUpload(file) {
+  if (!file || !file.type.startsWith("image/")) {
+    setStatus("Please choose a PNG, JPEG or WebP image.", "error");
+    return;
+  }
+  const url = URL.createObjectURL(file);
+  if (sourceObjectUrl) URL.revokeObjectURL(sourceObjectUrl);
+  sourceObjectUrl = url;
+  SPECS.forEach((spec) => { if (spec.mode === "smart") spec.mode = "cover"; });
+  loadSource(url, file.name, false);
+}
+
+function canvasToBlob(canvas, type, quality) {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Could not generate image")), type, quality);
+  });
+}
+
+async function renderOutput(spec, format, quality) {
+  const canvas = document.createElement("canvas");
+  canvas.width = spec.width;
+  canvas.height = spec.height;
+  const ctx = canvas.getContext("2d", { alpha: format === "png" });
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  drawArtwork(ctx, spec.width, spec.height, spec);
+  const mime = format === "png" ? "image/png" : "image/jpeg";
+  return canvasToBlob(canvas, mime, quality / 100);
+}
+
+const crcTable = (() => {
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    table[n] = c >>> 0;
+  }
+  return table;
+})();
+
+function crc32(bytes) {
+  let crc = 0xffffffff;
+  for (const byte of bytes) crc = crcTable[(crc ^ byte) & 0xff] ^ (crc >>> 8);
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function dosDateTime(date = new Date()) {
+  const year = Math.max(1980, date.getFullYear());
+  const time = (date.getHours() << 11) | (date.getMinutes() << 5) | Math.floor(date.getSeconds() / 2);
+  const day = ((year - 1980) << 9) | ((date.getMonth() + 1) << 5) | date.getDate();
+  return { time, day };
+}
+
+function write16(view, offset, value) { view.setUint16(offset, value, true); }
+function write32(view, offset, value) { view.setUint32(offset, value >>> 0, true); }
+
+async function createZip(files) {
+  const encoder = new TextEncoder();
+  const localParts = [];
+  const centralParts = [];
+  let offset = 0;
+  const stamp = dosDateTime();
+
+  for (const file of files) {
+    const name = encoder.encode(file.name);
+    const data = new Uint8Array(await file.blob.arrayBuffer());
+    const checksum = crc32(data);
+    const local = new Uint8Array(30 + name.length);
+    const localView = new DataView(local.buffer);
+    write32(localView, 0, 0x04034b50);
+    write16(localView, 4, 20);
+    write16(localView, 6, 0);
+    write16(localView, 8, 0);
+    write16(localView, 10, stamp.time);
+    write16(localView, 12, stamp.day);
+    write32(localView, 14, checksum);
+    write32(localView, 18, data.length);
+    write32(localView, 22, data.length);
+    write16(localView, 26, name.length);
+    write16(localView, 28, 0);
+    local.set(name, 30);
+    localParts.push(local, data);
+
+    const central = new Uint8Array(46 + name.length);
+    const centralView = new DataView(central.buffer);
+    write32(centralView, 0, 0x02014b50);
+    write16(centralView, 4, 20);
+    write16(centralView, 6, 20);
+    write16(centralView, 8, 0);
+    write16(centralView, 10, 0);
+    write16(centralView, 12, stamp.time);
+    write16(centralView, 14, stamp.day);
+    write32(centralView, 16, checksum);
+    write32(centralView, 20, data.length);
+    write32(centralView, 24, data.length);
+    write16(centralView, 28, name.length);
+    write16(centralView, 30, 0);
+    write16(centralView, 32, 0);
+    write16(centralView, 34, 0);
+    write16(centralView, 36, 0);
+    write32(centralView, 38, 0);
+    write32(centralView, 42, offset);
+    central.set(name, 46);
+    centralParts.push(central);
+    offset += local.length + data.length;
+  }
+
+  const centralOffset = offset;
+  const centralSize = centralParts.reduce((sum, part) => sum + part.length, 0);
+  const end = new Uint8Array(22);
+  const endView = new DataView(end.buffer);
+  write32(endView, 0, 0x06054b50);
+  write16(endView, 4, 0);
+  write16(endView, 6, 0);
+  write16(endView, 8, files.length);
+  write16(endView, 10, files.length);
+  write32(endView, 12, centralSize);
+  write32(endView, 16, centralOffset);
+  write16(endView, 20, 0);
+  return new Blob([...localParts, ...centralParts, end], { type: "application/zip" });
+}
+
+async function downloadSelected() {
+  const selected = SPECS.filter((spec) => spec.selected);
+  if (!selected.length) return;
+  const format = els.outputFormat.value;
+  const quality = Number(els.quality.value);
+  els.downloadZip.disabled = true;
+  setStatus(`Preparing 0 of ${selected.length} files…`);
+  try {
+    const files = [];
+    for (let index = 0; index < selected.length; index++) {
+      const spec = selected[index];
+      setStatus(`Preparing ${index + 1} of ${selected.length}: ${sizeLabel(spec)}…`);
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      const blob = await renderOutput(spec, format, quality);
+      files.push({ name: `pointsbet_shaq_${spec.width}x${spec.height}.${format === "jpeg" ? "jpg" : "png"}`, blob });
+    }
+    setStatus("Packaging ZIP…");
+    const zip = await createZip(files);
+    const url = URL.createObjectURL(zip);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `pointsbet_shaq_creatives_${files.length}_sizes.zip`;
+    document.body.append(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    setStatus(`${files.length} production files downloaded.`, "success");
+  } catch (error) {
+    console.error(error);
+    setStatus("Export failed. Try fewer sizes or use JPEG output.", "error");
+  } finally {
+    els.downloadZip.disabled = SPECS.every((spec) => !spec.selected);
+  }
+}
+
+els.sizeGrid.addEventListener("click", (event) => {
+  const card = event.target.closest(".size-card");
+  if (!card) return;
+  const spec = SPECS.find((item) => item.id === card.dataset.spec);
+  if (event.target.matches(".card-check")) {
+    spec.selected = event.target.checked;
+    card.classList.toggle("inactive", !spec.selected);
+    updateSelectionCount();
+    return;
+  }
+  updateActiveSpec(spec.id);
+});
+
+els.fitMode.addEventListener("change", () => {
+  activeSpec().mode = els.fitMode.value;
+  syncControls();
+  renderCards();
+});
+
+for (const [control, key] of [[els.showPhoto, "showPhoto"], [els.showLogo, "showLogo"], [els.showHeadline, "showHeadline"], [els.showTagline, "showTagline"]]) {
+  control.addEventListener("change", () => {
+    activeSpec()[key] = control.checked;
+    queueRender();
+  });
+}
+
+els.backgroundColor.addEventListener("input", () => {
+  activeSpec().background = els.backgroundColor.value;
+  els.backgroundValue.textContent = els.backgroundColor.value.toUpperCase();
+  queueRender();
+});
+
+for (const [slider, output, key] of [[els.focalX, els.focalXValue, "focalX"], [els.focalY, els.focalYValue, "focalY"]]) {
+  slider.addEventListener("input", () => {
+    activeSpec()[key] = Number(slider.value);
+    output.textContent = `${slider.value}%`;
+    queueRender();
+  });
+}
+
+els.applyAll.addEventListener("click", () => {
+  const current = activeSpec();
+  SPECS.forEach((spec) => {
+    spec.mode = current.mode;
+    spec.focalX = current.focalX;
+    spec.focalY = current.focalY;
+    spec.background = current.background;
+    spec.showPhoto = current.showPhoto;
+    spec.showLogo = current.showLogo;
+    spec.showHeadline = current.showHeadline;
+    spec.showTagline = current.showTagline;
+  });
+  renderCards();
+  setStatus("Layout settings applied to all sizes.", "success");
+});
+
+els.resetCrop.addEventListener("click", () => {
+  Object.assign(activeSpec(), { mode: usingSuppliedMaster ? "smart" : "cover", focalX: 50, focalY: 50, background: "#f31343", showPhoto: true, showLogo: true, showHeadline: true, showTagline: true });
+  syncControls();
+  renderCards();
+});
+
+els.selectAll.addEventListener("click", () => {
+  SPECS.forEach((spec) => { spec.selected = true; });
+  renderCards();
+});
+
+els.selectNone.addEventListener("click", () => {
+  SPECS.forEach((spec) => { spec.selected = false; });
+  renderCards();
+});
+
+els.safeAreaToggle.addEventListener("change", () => els.safeFrame.classList.toggle("hidden", !els.safeAreaToggle.checked));
+els.quality.addEventListener("input", () => { els.qualityValue.textContent = `${els.quality.value}%`; });
+els.outputFormat.addEventListener("change", () => {
+  els.quality.disabled = els.outputFormat.value === "png";
+  document.querySelector(".quality-control").style.opacity = els.outputFormat.value === "png" ? ".45" : "1";
+});
+els.downloadZip.addEventListener("click", downloadSelected);
+els.upload.addEventListener("change", () => handleUpload(els.upload.files[0]));
+els.resetSource.addEventListener("click", () => {
+  if (sourceObjectUrl) URL.revokeObjectURL(sourceObjectUrl);
+  sourceObjectUrl = null;
+  els.upload.value = "";
+  SPECS.forEach((spec) => { spec.mode = "smart"; });
+  loadSource(DEFAULT_SOURCE, DEFAULT_NAME, true);
+});
+
+for (const eventName of ["dragenter", "dragover"]) {
+  els.uploadZone.addEventListener(eventName, (event) => {
+    event.preventDefault();
+    els.uploadZone.classList.add("dragging");
+  });
+}
+for (const eventName of ["dragleave", "drop"]) {
+  els.uploadZone.addEventListener(eventName, (event) => {
+    event.preventDefault();
+    els.uploadZone.classList.remove("dragging");
+  });
+}
+els.uploadZone.addEventListener("drop", (event) => handleUpload(event.dataTransfer.files[0]));
+
+async function loadSmartAssets() {
+  try {
+    const manifest = await fetch('./assets/layers/manifest.json').then((response) => response.json());
+    const pairs = await Promise.all(Object.entries(manifest.elements).map(([key, element]) => new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve([key, image]);
+      image.onerror = reject;
+      image.src = element.file;
+    })));
+    smartAssets = Object.fromEntries(pairs);
+    queueRender();
+  } catch (error) {
+    console.error(error);
+    SPECS.forEach((spec) => { if (spec.mode === 'smart') spec.mode = 'cover'; });
+    els.fitMode.querySelector('[value="smart"]').disabled = true;
+    setStatus('PSD elements could not be loaded. Flattened crop mode is still available.', 'error');
+    renderCards();
+    syncControls();
+  }
+}
+
+new ResizeObserver(queueRender).observe(els.previewStage);
+renderCards();
+syncControls();
+loadSource(DEFAULT_SOURCE, DEFAULT_NAME, true);
+loadSmartAssets();
