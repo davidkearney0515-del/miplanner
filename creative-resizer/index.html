@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#0d0f12" />
     <title>PointsBet Creative Resizer</title>
-    <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./styles.css?v=5" />
   </head>
   <body>
     <header class="app-header">
@@ -103,6 +103,18 @@
             <label><input id="showHeadline" type="checkbox" checked />Headline</label>
             <label><input id="showTagline" type="checkbox" checked />CTA</label>
           </fieldset>
+
+          <div class="smart-focus-box">
+            <div class="smart-focus-heading">
+              <div>
+                <span class="ai-badge">AI</span>
+                <strong>Key imagery protection</strong>
+              </div>
+              <label class="toggle compact-toggle"><input id="useSmartFocus" type="checkbox" checked /><span></span></label>
+            </div>
+            <p id="smartFocusStatus">Preparing subject detection…</p>
+            <button class="text-button" id="analyzeSubject" type="button">Re-analyse artwork</button>
+          </div>
 
           <div class="control-group slider-group">
             <div class="label-row">
@@ -248,9 +260,9 @@
 
     <footer>
       <span>PointsBet Creative Resizer</span>
-      <span>Prototype 04</span>
+      <span>Prototype 05 · AI focus</span>
     </footer>
 
-    <script type="module" src="./app.js"></script>
+    <script type="module" src="./app.js?v=5"></script>
   </body>
 </html>

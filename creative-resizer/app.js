@@ -20,6 +20,7 @@ const SPECS = [
   mode: "smart",
   focalX: 50,
   focalY: 50,
+  smartFocus: true,
   background: "#f31343",
   showPhoto: true,
   showLogo: true,
@@ -36,6 +37,10 @@ const SPECS = [
 }));
 
 const DEFAULT_SOURCE = "./assets/shaq-master.png";
+const VISION_MODULE = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/+esm";
+const VISION_WASM = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/wasm";
+const FACE_MODEL = "https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/latest/blaze_face_short_range.tflite";
+const OBJECT_MODEL = "https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite";
 const BUILT_IN_CGMS = {
   "16x9": { label: "16:9", ratio: 16 / 9, file: "./assets/cgm/CGM_6sec_16x9_SOCIAL.mp4", crop: [.13, .206, .737, .557] },
   "1x1": { label: "1:1", ratio: 1, file: "./assets/cgm/CGM-4_6sec_1x1_SOCIAL.mp4", crop: [.03, .27, .935, .435] },
@@ -65,6 +70,10 @@ const els = {
   showLogo: document.querySelector("#showLogo"),
   showHeadline: document.querySelector("#showHeadline"),
   showTagline: document.querySelector("#showTagline"),
+  smartFocusBox: document.querySelector(".smart-focus-box"),
+  smartFocusStatus: document.querySelector("#smartFocusStatus"),
+  useSmartFocus: document.querySelector("#useSmartFocus"),
+  analyzeSubject: document.querySelector("#analyzeSubject"),
   focalX: document.querySelector("#focalX"),
   focalY: document.querySelector("#focalY"),
   focalXValue: document.querySelector("#focalXValue"),
@@ -112,6 +121,12 @@ let usingSuppliedMaster = true;
 let cgmImage = null;
 let cgmObjectUrl = null;
 let builtInCgms = {};
+let faceDetector = null;
+let objectDetector = null;
+let faceDetectorPromise = null;
+let objectDetectorPromise = null;
+let detectedSubject = null;
+let subjectAnalysisId = 0;
 
 const activeSpec = () => SPECS.find((spec) => spec.id === activeSpecId);
 const sizeLabel = (spec) => `${spec.width.toLocaleString()} × ${spec.height.toLocaleString()}`;
@@ -144,6 +159,153 @@ function drawImageCover(ctx, image, x, y, width, height, focalX = 50, focalY = 5
   const sx = clamp(sourceWidth * (focalX / 100) - cropWidth / 2, 0, sourceWidth - cropWidth);
   const sy = clamp(sourceHeight * (focalY / 100) - cropHeight / 2, 0, sourceHeight - cropHeight);
   ctx.drawImage(image, sx, sy, cropWidth, cropHeight, x, y, width, height);
+}
+
+function mediaTargetForSpec(spec) {
+  const cgmHeight = cgmAssetFor(spec) && spec.cgmEnabled ? spec.height * spec.cgmHeight / 100 : 0;
+  const artworkHeight = spec.height - cgmHeight;
+  const ratio = spec.width / artworkHeight;
+  if (!usingSuppliedMaster || spec.mode !== "smart") return { width: spec.width, height: artworkHeight };
+  if (ratio >= 8) return { width: spec.width * .18, height: artworkHeight };
+  if (ratio < .9) return { width: spec.width, height: artworkHeight * .49 };
+  return { width: spec.width * .425, height: artworkHeight };
+}
+
+function subjectFocusFor(spec) {
+  if (!detectedSubject) return { x: spec.focalX, y: spec.focalY };
+  const target = mediaTargetForSpec(spec);
+  const targetRatio = target.width / target.height;
+  const subject = detectedSubject;
+  const x = (subject.x + subject.width / 2) * 100;
+  // Wide crops need the top of a face protected; centring on the whole face is
+  // what caused the supplied portrait preview to show only its lower half.
+  let verticalAnchor = .5;
+  if (targetRatio > 1.2 && subject.kind === "face") verticalAnchor = .02;
+  if (targetRatio > 1.2 && subject.kind === "person") verticalAnchor = .25;
+  const y = (subject.y + subject.height * verticalAnchor) * 100;
+  return { x: clamp(Math.round(x), 0, 100), y: clamp(Math.round(y), 0, 100) };
+}
+
+function applySubjectFocus(spec) {
+  if (!detectedSubject || !spec.smartFocus) return;
+  const focus = subjectFocusFor(spec);
+  spec.focalX = focus.x;
+  spec.focalY = focus.y;
+}
+
+function applySubjectFocusToAll() {
+  SPECS.forEach(applySubjectFocus);
+}
+
+async function getFaceDetector() {
+  if (faceDetector) return faceDetector;
+  if (!faceDetectorPromise) {
+    faceDetectorPromise = (async () => {
+      const { FaceDetector, FilesetResolver } = await import(VISION_MODULE);
+      const vision = await FilesetResolver.forVisionTasks(VISION_WASM);
+      faceDetector = await FaceDetector.createFromOptions(vision, {
+        baseOptions: { modelAssetPath: FACE_MODEL },
+        runningMode: "IMAGE",
+        minDetectionConfidence: .35,
+      });
+      return faceDetector;
+    })().catch((error) => {
+      faceDetectorPromise = null;
+      throw error;
+    });
+  }
+  return faceDetectorPromise;
+}
+
+async function getObjectDetector() {
+  if (objectDetector) return objectDetector;
+  if (!objectDetectorPromise) {
+    objectDetectorPromise = (async () => {
+      const { FilesetResolver, ObjectDetector } = await import(VISION_MODULE);
+      const vision = await FilesetResolver.forVisionTasks(VISION_WASM);
+      objectDetector = await ObjectDetector.createFromOptions(vision, {
+        baseOptions: { modelAssetPath: OBJECT_MODEL },
+        runningMode: "IMAGE",
+        scoreThreshold: .3,
+      });
+      return objectDetector;
+    })().catch((error) => {
+      objectDetectorPromise = null;
+      throw error;
+    });
+  }
+  return objectDetectorPromise;
+}
+
+function largestDetection(detections) {
+  return [...detections].sort((a, b) => {
+    const areaA = a.boundingBox.width * a.boundingBox.height;
+    const areaB = b.boundingBox.width * b.boundingBox.height;
+    const personA = a.categories?.[0]?.categoryName === "person" ? 2 : 1;
+    const personB = b.categories?.[0]?.categoryName === "person" ? 2 : 1;
+    return areaB * personB - areaA * personA;
+  })[0];
+}
+
+function setSmartFocusMessage(message, state = "") {
+  els.smartFocusStatus.textContent = message;
+  els.smartFocusBox.classList.toggle("is-working", state === "working");
+  els.smartFocusBox.classList.toggle("is-ready", state === "ready");
+}
+
+async function analyseKeyImagery() {
+  const analysisId = ++subjectAnalysisId;
+  const media = usingSuppliedMaster && smartAssets ? smartAssets.photo : sourceImage;
+  if (!media || !mediaDimensions(media).width) return;
+  els.analyzeSubject.disabled = true;
+  setSmartFocusMessage("Reviewing faces and key imagery locally…", "working");
+  try {
+    const detector = await getFaceDetector();
+    const result = detector.detect(media);
+    if (analysisId !== subjectAnalysisId) return;
+    let best = largestDetection(result.detections);
+    let kind = "face";
+    let label = "Primary face";
+    if (!best) {
+      setSmartFocusMessage("No face found. Looking for the main person or object…", "working");
+      const fallback = await getObjectDetector();
+      if (analysisId !== subjectAnalysisId) return;
+      best = largestDetection(fallback.detect(media).detections);
+      kind = best?.categories?.[0]?.categoryName === "person" ? "person" : "object";
+      label = kind === "person" ? "Primary person" : `Primary ${best?.categories?.[0]?.categoryName || "object"}`;
+    }
+    if (best) {
+      const source = mediaDimensions(media);
+      detectedSubject = {
+        x: best.boundingBox.originX / source.width,
+        y: best.boundingBox.originY / source.height,
+        width: best.boundingBox.width / source.width,
+        height: best.boundingBox.height / source.height,
+        confidence: best.categories?.[0]?.score || 0,
+        kind,
+        label,
+      };
+      SPECS.forEach((spec) => { spec.smartFocus = true; });
+      applySubjectFocusToAll();
+      const confidence = Math.round(detectedSubject.confidence * 100);
+      setSmartFocusMessage(`${label} protected across all sizes (${confidence}% confidence).`, "ready");
+    } else {
+      detectedSubject = null;
+      SPECS.forEach((spec) => { spec.smartFocus = false; });
+      setSmartFocusMessage("No clear subject found. Use the focus controls to mark the key area.");
+    }
+  } catch (error) {
+    console.error(error);
+    detectedSubject = null;
+    SPECS.forEach((spec) => { spec.smartFocus = false; });
+    setSmartFocusMessage("AI focus is unavailable offline. Manual focus controls still work.");
+  } finally {
+    if (analysisId === subjectAnalysisId) {
+      els.analyzeSubject.disabled = false;
+      syncControls();
+      renderCards();
+    }
+  }
 }
 
 function drawCroppedMedia(ctx, media, crop, x, y, width, height, mode = "contain") {
@@ -356,6 +518,7 @@ function renderCards() {
 
 function syncControls() {
   const spec = activeSpec();
+  applySubjectFocus(spec);
   const label = `${sizeLabel(spec)} px`;
   els.activeSizeLabel.textContent = label;
   els.previewDimensions.textContent = sizeLabel(spec);
@@ -370,6 +533,8 @@ function syncControls() {
   els.focalY.value = spec.focalY;
   els.focalXValue.textContent = `${spec.focalX}%`;
   els.focalYValue.textContent = `${spec.focalY}%`;
+  els.useSmartFocus.checked = Boolean(detectedSubject && spec.smartFocus);
+  els.useSmartFocus.disabled = !detectedSubject;
   els.showCgm.checked = spec.cgmEnabled;
   els.showCgm.disabled = !cgmAssetFor(spec);
   els.cgmSource.value = spec.cgmSource;
@@ -413,6 +578,8 @@ function loadSource(src, name = DEFAULT_NAME, suppliedMaster = false) {
   next.onload = () => {
     sourceImage = next;
     usingSuppliedMaster = suppliedMaster;
+    detectedSubject = null;
+    SPECS.forEach((spec) => { spec.smartFocus = true; });
     els.fitMode.querySelector('[value="smart"]').disabled = !suppliedMaster;
     els.sourceThumb.src = src;
     els.sourceName.textContent = name;
@@ -420,6 +587,7 @@ function loadSource(src, name = DEFAULT_NAME, suppliedMaster = false) {
     setStatus("Master artwork loaded.", "success");
     syncControls();
     queueRender();
+    if (!suppliedMaster || smartAssets) analyseKeyImagery();
   };
   next.onerror = () => setStatus("That artwork could not be opened. Try a PNG, JPEG or WebP file.", "error");
   next.src = src;
@@ -644,11 +812,27 @@ els.backgroundColor.addEventListener("input", () => {
 
 for (const [slider, output, key] of [[els.focalX, els.focalXValue, "focalX"], [els.focalY, els.focalYValue, "focalY"]]) {
   slider.addEventListener("input", () => {
+    activeSpec().smartFocus = false;
     activeSpec()[key] = Number(slider.value);
     output.textContent = `${slider.value}%`;
+    els.useSmartFocus.checked = false;
+    setSmartFocusMessage("Manual focus override applied to this size.");
     queueRender();
   });
 }
+
+els.useSmartFocus.addEventListener("change", () => {
+  activeSpec().smartFocus = els.useSmartFocus.checked;
+  if (activeSpec().smartFocus) {
+    applySubjectFocus(activeSpec());
+    setSmartFocusMessage(`${detectedSubject.label} protected on this size.`, "ready");
+  } else {
+    setSmartFocusMessage("Manual focus enabled for this size.");
+  }
+  syncControls();
+  queueRender();
+});
+els.analyzeSubject.addEventListener("click", analyseKeyImagery);
 
 els.applyAll.addEventListener("click", () => {
   const current = activeSpec();
@@ -656,6 +840,7 @@ els.applyAll.addEventListener("click", () => {
     spec.mode = current.mode;
     spec.focalX = current.focalX;
     spec.focalY = current.focalY;
+    spec.smartFocus = current.smartFocus;
     spec.background = current.background;
     spec.showPhoto = current.showPhoto;
     spec.showLogo = current.showLogo;
@@ -675,7 +860,7 @@ els.applyAll.addEventListener("click", () => {
 });
 
 els.resetCrop.addEventListener("click", () => {
-  Object.assign(activeSpec(), { mode: usingSuppliedMaster ? "smart" : "cover", focalX: 50, focalY: 50, background: "#f31343", showPhoto: true, showLogo: true, showHeadline: true, showTagline: true, cgmEnabled: Boolean(Object.keys(builtInCgms).length || cgmImage), cgmHeight: 20, cgmFit: "contain", cgmSource: "auto", safeTop: 6, safeRight: 6, safeBottom: 6, safeLeft: 6 });
+  Object.assign(activeSpec(), { mode: usingSuppliedMaster ? "smart" : "cover", focalX: 50, focalY: 50, smartFocus: Boolean(detectedSubject), background: "#f31343", showPhoto: true, showLogo: true, showHeadline: true, showTagline: true, cgmEnabled: Boolean(Object.keys(builtInCgms).length || cgmImage), cgmHeight: 20, cgmFit: "contain", cgmSource: "auto", safeTop: 6, safeRight: 6, safeBottom: 6, safeLeft: 6 });
   syncControls();
   renderCards();
 });
@@ -787,6 +972,7 @@ async function loadSmartAssets() {
       image.src = element.file;
     })));
     smartAssets = Object.fromEntries(pairs);
+    if (usingSuppliedMaster) analyseKeyImagery();
     queueRender();
   } catch (error) {
     console.error(error);

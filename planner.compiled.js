@@ -271,7 +271,7 @@ function snapToSunday(iso) {
 }
 const SV = "5";
 const BUILD = "8 Dec 2026";
-const BUILD_TIME = "9:20pm AEDT";
+const BUILD_TIME = "9:32am AEDT";
 const fmt = s => s ? s.split('-').reverse().join('/') : '—';
 const fmtShort = s => s ? s.split('-').reverse().join('/').slice(0, 5) : '';
 const CATS = ["AFL", "NRL", "NFL", "NBA", "MLB", "Racing", "Foxcatcher/StatMate", "World Cup", "Other"];
@@ -7193,7 +7193,7 @@ function App() {
       display: 'none'
     }
   })))), tab === 'resizer' && /*#__PURE__*/React.createElement("iframe", {
-    src: "creative-resizer/index.html?embedded=1",
+    src: "creative-resizer/index.html?embedded=1&v=5",
     title: "PointsBet Creative Resizer",
     allow: "clipboard-write",
     style: {
