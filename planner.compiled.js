@@ -271,7 +271,7 @@ function snapToSunday(iso) {
 }
 const SV = "5";
 const BUILD = "8 Dec 2026";
-const BUILD_TIME = "7:43pm AEDT";
+const BUILD_TIME = "9:20pm AEDT";
 const fmt = s => s ? s.split('-').reverse().join('/') : '—';
 const fmtShort = s => s ? s.split('-').reverse().join('/').slice(0, 5) : '';
 const CATS = ["AFL", "NRL", "NFL", "NBA", "MLB", "Racing", "Foxcatcher/StatMate", "World Cup", "Other"];

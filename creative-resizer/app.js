@@ -28,6 +28,7 @@ const SPECS = [
   cgmEnabled: false,
   cgmHeight: 20,
   cgmFit: "contain",
+  cgmSource: "auto",
   safeTop: 6,
   safeRight: 6,
   safeBottom: 6,
@@ -35,6 +36,12 @@ const SPECS = [
 }));
 
 const DEFAULT_SOURCE = "./assets/shaq-master.png";
+const BUILT_IN_CGMS = {
+  "16x9": { label: "16:9", ratio: 16 / 9, file: "./assets/cgm/CGM_6sec_16x9_SOCIAL.mp4", crop: [.13, .206, .737, .557] },
+  "1x1": { label: "1:1", ratio: 1, file: "./assets/cgm/CGM-4_6sec_1x1_SOCIAL.mp4", crop: [.03, .27, .935, .435] },
+  "4x5": { label: "4:5", ratio: 4 / 5, file: "./assets/cgm/CGM-4_6sec_4x5_SOCIAL.mp4", crop: [.03, .29, .935, .355] },
+  "9x16": { label: "9:16", ratio: 9 / 16, file: "./assets/cgm/CGM-4_6sec_9x16_SOCIAL.mp4", crop: [.03, .345, .935, .267] },
+};
 
 if (new URLSearchParams(window.location.search).get("embedded") === "1") {
   document.documentElement.classList.add("embedded");
@@ -73,6 +80,8 @@ const els = {
   cgmFrame: document.querySelector("#cgmFrame"),
   cgmUpload: document.querySelector("#cgmUpload"),
   cgmUploadZone: document.querySelector(".mini-upload"),
+  cgmSource: document.querySelector("#cgmSource"),
+  cgmMatchLabel: document.querySelector("#cgmMatchLabel"),
   cgmUploadLabel: document.querySelector("#cgmUploadLabel"),
   showCgm: document.querySelector("#showCgm"),
   cgmHeight: document.querySelector("#cgmHeight"),
@@ -102,6 +111,7 @@ let smartAssets = null;
 let usingSuppliedMaster = true;
 let cgmImage = null;
 let cgmObjectUrl = null;
+let builtInCgms = {};
 
 const activeSpec = () => SPECS.find((spec) => spec.id === activeSpecId);
 const sizeLabel = (spec) => `${spec.width.toLocaleString()} × ${spec.height.toLocaleString()}`;
@@ -110,21 +120,71 @@ function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
 }
 
+function mediaDimensions(media) {
+  return {
+    width: media.naturalWidth || media.videoWidth || media.width,
+    height: media.naturalHeight || media.videoHeight || media.height,
+  };
+}
+
 function drawImageContain(ctx, image, x, y, width, height) {
-  const scale = Math.min(width / image.naturalWidth, height / image.naturalHeight);
-  const drawWidth = image.naturalWidth * scale;
-  const drawHeight = image.naturalHeight * scale;
+  const source = mediaDimensions(image);
+  const scale = Math.min(width / source.width, height / source.height);
+  const drawWidth = source.width * scale;
+  const drawHeight = source.height * scale;
   ctx.drawImage(image, x + (width - drawWidth) / 2, y + (height - drawHeight) / 2, drawWidth, drawHeight);
 }
 
 function drawImageCover(ctx, image, x, y, width, height, focalX = 50, focalY = 50) {
-  const sourceWidth = image.naturalWidth;
-  const sourceHeight = image.naturalHeight;
+  const source = mediaDimensions(image);
+  const sourceWidth = source.width;
+  const sourceHeight = source.height;
   const cropWidth = Math.min(sourceWidth, sourceHeight * (width / height));
   const cropHeight = Math.min(sourceHeight, sourceWidth * (height / width));
   const sx = clamp(sourceWidth * (focalX / 100) - cropWidth / 2, 0, sourceWidth - cropWidth);
   const sy = clamp(sourceHeight * (focalY / 100) - cropHeight / 2, 0, sourceHeight - cropHeight);
   ctx.drawImage(image, sx, sy, cropWidth, cropHeight, x, y, width, height);
+}
+
+function drawCroppedMedia(ctx, media, crop, x, y, width, height, mode = "contain") {
+  const source = mediaDimensions(media);
+  let sx = source.width * crop[0];
+  let sy = source.height * crop[1];
+  let sw = source.width * crop[2];
+  let sh = source.height * crop[3];
+  if (mode === "cover") {
+    const targetRatio = width / height;
+    const sourceRatio = sw / sh;
+    if (sourceRatio > targetRatio) {
+      const nextWidth = sh * targetRatio;
+      sx += (sw - nextWidth) / 2;
+      sw = nextWidth;
+    } else {
+      const nextHeight = sw / targetRatio;
+      sy += (sh - nextHeight) / 2;
+      sh = nextHeight;
+    }
+    ctx.drawImage(media, sx, sy, sw, sh, x, y, width, height);
+    return;
+  }
+  const scale = Math.min(width / sw, height / sh);
+  const drawWidth = sw * scale;
+  const drawHeight = sh * scale;
+  ctx.drawImage(media, sx, sy, sw, sh, x + (width - drawWidth) / 2, y + (height - drawHeight) / 2, drawWidth, drawHeight);
+}
+
+function autoCgmKey(spec) {
+  const ratio = spec.width / spec.height;
+  return Object.entries(BUILT_IN_CGMS).sort((a, b) => Math.abs(Math.log(ratio / a[1].ratio)) - Math.abs(Math.log(ratio / b[1].ratio)))[0][0];
+}
+
+function cgmKeyFor(spec) {
+  return spec.cgmSource === "auto" ? autoCgmKey(spec) : spec.cgmSource;
+}
+
+function cgmAssetFor(spec) {
+  const key = cgmKeyFor(spec);
+  return key === "custom" ? cgmImage : builtInCgms[key];
 }
 
 function drawSmartArtwork(ctx, width, height, spec) {
@@ -200,7 +260,9 @@ function drawPrimaryArtwork(ctx, targetWidth, targetHeight, spec) {
 }
 
 function drawArtwork(ctx, targetWidth, targetHeight, spec) {
-  const hasCgm = Boolean(cgmImage && spec.cgmEnabled);
+  const cgmKey = cgmKeyFor(spec);
+  const cgmAsset = cgmAssetFor(spec);
+  const hasCgm = Boolean(cgmAsset && spec.cgmEnabled);
   const cgmHeight = hasCgm ? Math.round(targetHeight * spec.cgmHeight / 100) : 0;
   const artworkHeight = targetHeight - cgmHeight;
   ctx.clearRect(0, 0, targetWidth, targetHeight);
@@ -209,8 +271,9 @@ function drawArtwork(ctx, targetWidth, targetHeight, spec) {
 
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, artworkHeight, targetWidth, cgmHeight);
-  if (spec.cgmFit === "cover") drawImageCover(ctx, cgmImage, 0, artworkHeight, targetWidth, cgmHeight, 50, 50);
-  else drawImageContain(ctx, cgmImage, 0, artworkHeight, targetWidth, cgmHeight);
+  if (cgmKey !== "custom") drawCroppedMedia(ctx, cgmAsset, BUILT_IN_CGMS[cgmKey].crop, 0, artworkHeight, targetWidth, cgmHeight, spec.cgmFit);
+  else if (spec.cgmFit === "cover") drawImageCover(ctx, cgmAsset, 0, artworkHeight, targetWidth, cgmHeight, 50, 50);
+  else drawImageContain(ctx, cgmAsset, 0, artworkHeight, targetWidth, cgmHeight);
 }
 
 function previewDimensions(spec, maxWidth, maxHeight) {
@@ -232,7 +295,7 @@ function renderMainPreview() {
   els.mainPreview.style.height = `${dims.height}px`;
   els.canvasShell.style.width = `${dims.width}px`;
   els.canvasShell.style.height = `${dims.height}px`;
-  const cgmActive = Boolean(cgmImage && spec.cgmEnabled);
+  const cgmActive = Boolean(cgmAssetFor(spec) && spec.cgmEnabled);
   els.safeFrame.style.top = `${spec.safeTop}%`;
   els.safeFrame.style.right = `${spec.safeRight}%`;
   els.safeFrame.style.bottom = `${spec.safeBottom + (cgmActive ? spec.cgmHeight : 0)}%`;
@@ -308,12 +371,16 @@ function syncControls() {
   els.focalXValue.textContent = `${spec.focalX}%`;
   els.focalYValue.textContent = `${spec.focalY}%`;
   els.showCgm.checked = spec.cgmEnabled;
-  els.showCgm.disabled = !cgmImage;
+  els.showCgm.disabled = !cgmAssetFor(spec);
+  els.cgmSource.value = spec.cgmSource;
+  const matchedKey = cgmKeyFor(spec);
+  const matched = BUILT_IN_CGMS[matchedKey];
+  els.cgmMatchLabel.textContent = matchedKey === "custom" ? "Using your uploaded CGM." : `${spec.cgmSource === "auto" ? "Auto-selected" : "Selected"} ${matched.label} for ${sizeLabel(spec)}.`;
   els.cgmHeight.value = spec.cgmHeight;
   els.cgmHeightValue.textContent = `${spec.cgmHeight}%`;
   els.cgmFit.value = spec.cgmFit;
-  els.cgmHeight.disabled = !cgmImage;
-  els.cgmFit.disabled = !cgmImage;
+  els.cgmHeight.disabled = !cgmAssetFor(spec);
+  els.cgmFit.disabled = !cgmAssetFor(spec);
   els.removeCgm.disabled = !cgmImage;
   els.safeTop.value = spec.safeTop;
   els.safeRight.value = spec.safeRight;
@@ -382,7 +449,11 @@ function handleCgmUpload(file) {
     cgmObjectUrl = url;
     cgmImage = next;
     els.cgmUploadLabel.textContent = file.name;
-    SPECS.forEach((spec) => { spec.cgmEnabled = true; });
+    els.cgmSource.querySelector('[value="custom"]').disabled = false;
+    SPECS.forEach((spec) => {
+      spec.cgmEnabled = true;
+      spec.cgmSource = "custom";
+    });
     syncControls();
     queueRender();
     setStatus("CGM loaded and applied to every size.", "success");
@@ -593,6 +664,7 @@ els.applyAll.addEventListener("click", () => {
     spec.cgmEnabled = current.cgmEnabled;
     spec.cgmHeight = current.cgmHeight;
     spec.cgmFit = current.cgmFit;
+    spec.cgmSource = current.cgmSource;
     spec.safeTop = current.safeTop;
     spec.safeRight = current.safeRight;
     spec.safeBottom = current.safeBottom;
@@ -603,7 +675,7 @@ els.applyAll.addEventListener("click", () => {
 });
 
 els.resetCrop.addEventListener("click", () => {
-  Object.assign(activeSpec(), { mode: usingSuppliedMaster ? "smart" : "cover", focalX: 50, focalY: 50, background: "#f31343", showPhoto: true, showLogo: true, showHeadline: true, showTagline: true, cgmEnabled: Boolean(cgmImage), cgmHeight: 20, cgmFit: "contain", safeTop: 6, safeRight: 6, safeBottom: 6, safeLeft: 6 });
+  Object.assign(activeSpec(), { mode: usingSuppliedMaster ? "smart" : "cover", focalX: 50, focalY: 50, background: "#f31343", showPhoto: true, showLogo: true, showHeadline: true, showTagline: true, cgmEnabled: Boolean(Object.keys(builtInCgms).length || cgmImage), cgmHeight: 20, cgmFit: "contain", cgmSource: "auto", safeTop: 6, safeRight: 6, safeBottom: 6, safeLeft: 6 });
   syncControls();
   renderCards();
 });
@@ -620,6 +692,12 @@ els.selectNone.addEventListener("click", () => {
 
 els.safeAreaToggle.addEventListener("change", () => els.safeFrame.classList.toggle("hidden", !els.safeAreaToggle.checked));
 els.cgmUpload.addEventListener("change", () => handleCgmUpload(els.cgmUpload.files[0]));
+els.cgmSource.addEventListener("change", () => {
+  activeSpec().cgmSource = els.cgmSource.value;
+  activeSpec().cgmEnabled = true;
+  syncControls();
+  queueRender();
+});
 els.showCgm.addEventListener("change", () => {
   activeSpec().cgmEnabled = els.showCgm.checked;
   syncControls();
@@ -640,7 +718,11 @@ els.removeCgm.addEventListener("click", () => {
   cgmImage = null;
   els.cgmUpload.value = "";
   els.cgmUploadLabel.textContent = "Drop in CGM artwork";
-  SPECS.forEach((spec) => { spec.cgmEnabled = false; });
+  els.cgmSource.querySelector('[value="custom"]').disabled = true;
+  SPECS.forEach((spec) => {
+    if (spec.cgmSource === "custom") spec.cgmSource = "auto";
+    spec.cgmEnabled = true;
+  });
   syncControls();
   queueRender();
   setStatus("CGM artwork removed.", "success");
@@ -716,8 +798,33 @@ async function loadSmartAssets() {
   }
 }
 
+async function loadBuiltInCgms() {
+  try {
+    const pairs = await Promise.all(Object.entries(BUILT_IN_CGMS).map(([key, item]) => new Promise((resolve, reject) => {
+      const video = document.createElement("video");
+      video.muted = true;
+      video.playsInline = true;
+      video.preload = "auto";
+      video.onloadedmetadata = () => { video.currentTime = Math.min(4, video.duration / 2); };
+      video.onseeked = () => resolve([key, video]);
+      video.onerror = reject;
+      video.src = item.file;
+      video.load();
+    })));
+    builtInCgms = Object.fromEntries(pairs);
+    SPECS.forEach((spec) => { spec.cgmEnabled = true; });
+    syncControls();
+    queueRender();
+    setStatus("Built-in CGM library loaded and auto-matched.", "success");
+  } catch (error) {
+    console.error(error);
+    els.cgmMatchLabel.textContent = "Built-in CGMs could not be loaded. Custom upload is still available.";
+  }
+}
+
 new ResizeObserver(queueRender).observe(els.previewStage);
 renderCards();
 syncControls();
 loadSource(DEFAULT_SOURCE, DEFAULT_NAME, true);
 loadSmartAssets();
+loadBuiltInCgms();

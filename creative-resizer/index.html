@@ -124,6 +124,18 @@
 
           <fieldset class="settings-box">
             <legend>CGM panel</legend>
+            <div class="control-group compact-control cgm-source-control">
+              <label for="cgmSource">CGM source</label>
+              <select id="cgmSource">
+                <option value="auto">Auto-match built-in CGM</option>
+                <option value="16x9">Built-in 16:9</option>
+                <option value="1x1">Built-in 1:1</option>
+                <option value="4x5">Built-in 4:5</option>
+                <option value="9x16">Built-in 9:16</option>
+                <option value="custom" disabled>Custom upload</option>
+              </select>
+              <span class="match-note" id="cgmMatchLabel">Loading built-in CGMs…</span>
+            </div>
             <label class="mini-upload" for="cgmUpload">
               <input id="cgmUpload" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" />
               <strong id="cgmUploadLabel">Drop in CGM artwork</strong>
@@ -143,6 +155,7 @@
               </select>
             </div>
             <button class="text-button remove-cgm" id="removeCgm" type="button" disabled>Remove CGM artwork</button>
+            <p class="cgm-export-note">Built-in MP4s animate in their original files. JPEG and PNG exports use the approved four-second frame.</p>
           </fieldset>
 
           <fieldset class="settings-box safe-settings">
@@ -235,7 +248,7 @@
 
     <footer>
       <span>PointsBet Creative Resizer</span>
-      <span>Prototype 03</span>
+      <span>Prototype 04</span>
     </footer>
 
     <script type="module" src="./app.js"></script>
